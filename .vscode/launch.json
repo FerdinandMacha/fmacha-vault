@@ -1,0 +1,84 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "bashdb",
+            "request": "launch",
+            "name": "Bash-Debug (simplest configuration)",
+            "program": "${file}",
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "type": "bashdb",
+            "request": "launch",
+            "name": "Bash-Debug with 1 argument",
+            "program": "${file}",
+            "cwd": "${workspaceFolder}",
+            "args": [
+                "${input:argumentOne}"
+            ]
+        },
+        {
+            "type": "bashdb",
+            "request": "launch",
+            "name": "Bash-Debug with 2 arguments",
+            "program": "${file}",
+            "cwd": "${workspaceFolder}",
+            "args": [
+                "${input:argumentOne}",
+                "${input:argumentTwo}"
+            ]
+        },
+        {
+            "type": "bashdb",
+            "request": "launch",
+            "name": "Debug with 2 args and input terminal",
+            "program": "${file}",
+            "cwd": "${workspaceFolder}",
+            "terminalKind": "integrated",
+            "args": [
+                "${input:argumentOne}",
+                "${input:argumentTwo}"
+            ]
+        },
+        {
+            "type": "debugpy",
+            "request": "launch",
+            "name": "Debug Python with 1 argument",
+            "program": "${file}",
+            "console": "integratedTerminal",
+            "args": ["${input:argumentOne}"]
+        },
+        {
+            "type": "debugpy",
+            "request": "launch",
+            "name": "Debug Python with 2 arguments",
+            "program": "${file}",
+            "console": "integratedTerminal",
+            "args": [
+                "${input:argumentOne}",
+                "${input:argumentTwo}"
+            ]
+        }
+    ],
+    "inputs": [
+        {
+            "id": "argumentOne",
+            "type": "promptString",
+            "description": "First argument"
+        },
+        {
+            "id": "argumentTwo",
+            "type": "promptString",
+            "description": "Second argument"
+        },
+        {
+            "id": "device1",
+            "type": "promptString",
+            "description": "Device=age public key"
+        }
+    ]
+}
