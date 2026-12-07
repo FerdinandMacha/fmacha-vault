@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+K="$ROOT/keys"
+NAME="${1:?usage: auth-init <device-name>}"
+[[ "$NAME" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] || { echo "bad device name" >&2; exit 1; }
+
+command -v age-keygen >/dev/null \
+  || { echo "age not installed: sudo dnf install age" >&2; exit 1; }
+
+[ -e "$K/device.key" ] && { echo "already initialized, refusing: $K/device.key" >&2; exit 1; }
+
+umask 077
+mkdir -p "$K" "$ROOT/conf"
+
+age-keygen -o "$K/device.key" 2>/dev/null
+echo "$NAME" > "$K/device.name"
+PUB="$(age-keygen -y "$K/device.key")"
+echo "$PUB" > "$K/device.pub"
+
+# short fingerprint, compare it on both screens when registering
+FP="$(printf %s "$PUB" | sha256sum | cut -c1-12 | sed 's/.\{4\}/&-/g; s/-$//')"
+
+echo "authenticator '$NAME' initialized in $ROOT"
+echo
+echo "Public key:   $PUB"
+echo "Fingerprint:  $FP"
+echo
+echo "On the vault machine run:"
+echo "  bin/device-register $NAME $PUB"

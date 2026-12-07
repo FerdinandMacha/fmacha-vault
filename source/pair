@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+C="$ROOT/conf"
+USAGE="usage: pair [--force] <path-to-server-unlock.conf>"
+
+FORCE=0
+if [ "${1:-}" = "--force" ]; then FORCE=1; shift; fi
+SRC="${1:?$USAGE}"
+
+[ -f "$SRC" ] || { echo "no such file: $SRC" >&2; exit 1; }
+[ -f "$ROOT/keys/device.key" ] || { echo "not initialized, run auth-init first" >&2; exit 1; }
+
+# Extract one expected variable; everything else in the file is ignored.
+# Exact key at line start (so comments never match), last occurrence wins,
+# trailing inline comment, spaces and CR stripped.
+get() {
+  awk -F= -v k="$1" '
+    $1 == k { v = substr($0, length(k) + 2) }
+    END {
+      sub(/[ \t]+#.*$/, "", v)
+      sub(/[ \t\r]+$/, "", v)
+      print v
+    }' "$SRC"
+}
+NTFY="$(get NTFY)"; TOPIC="$(get TOPIC)"; LABEL="$(get HOST_LABEL)"
+
+[[ "$NTFY" =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]] || { echo "bad or missing NTFY (https://host[:port], no path)" >&2; exit 1; }
+[[ "$TOPIC" =~ ^[A-Za-z0-9-]{8,100}$ ]]                 || { echo "bad or missing TOPIC" >&2; exit 1; }
+[[ "$LABEL" =~ ^[A-Za-z0-9-]{1,24}$ ]]                  || { echo "bad or missing HOST_LABEL (uncomment and set it in the server's unlock.conf)" >&2; exit 1; }
+
+DST="$C/$LABEL.conf"
+if [ -e "$DST" ] && [ "$FORCE" != 1 ]; then
+  echo "a vault labelled '$LABEL' is already paired: $DST" >&2
+  echo "same vault re-pairing (e.g. new topic): use --force" >&2
+  echo "different vault: give it a distinct HOST_LABEL on the server first" >&2
+  exit 1
+fi
+# the same topic under another label would be a duplicate subscription
+for f in "$C"/*.conf; do
+  [ -e "$f" ] && [ "$f" != "$DST" ] && grep -qxF "TOPIC=$TOPIC" "$f" \
+    && { echo "this topic is already paired as: $(basename "$f" .conf)" >&2; exit 1; }
+done
+
+umask 077
+mkdir -p "$C"
+cat > "$DST" <<EOF
+NTFY=$NTFY
+TOPIC=$TOPIC
+HOST_LABEL=$LABEL
+EOF
+
+echo "paired with server '$LABEL' -> $DST"
+echo "  transport: $NTFY"
+echo "  topic:     $TOPIC"
+
+# soft reachability check (non-fatal): poll once, without subscribing
+if command -v curl >/dev/null; then
+  if curl -fsS -m 10 -o /dev/null "$NTFY/$TOPIC/json?poll=1"; then
+    echo "  transport reachable"
+  else
+    echo "  WARNING: could not reach $NTFY, check network before approving unlocks" >&2
+  fi
+else
+  echo "  note: curl not installed, skipped reachability check (sudo dnf install curl)"
+fi

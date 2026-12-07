@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+V="$ROOT/vault"
+NAME="${1:?usage: safe-init <safe-name>}"
+[[ "$NAME" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] || { echo "bad safe name" >&2; exit 1; }
+
+S="$V/safes/$NAME"
+SL="$V/meta-data/slots/$NAME"
+M="$ROOT/mnt/$NAME"
+DEV="$V/meta-data/devices"
+
+for c in gocryptfs age; do
+  command -v "$c" >/dev/null || { echo "$c not installed: sudo dnf install $c" >&2; exit 1; }
+done
+[ -d "$DEV" ] || { echo "vault not initialized, run vault-init first" >&2; exit 1; }
+shopt -s nullglob
+PUBS=("$DEV"/*.pub)
+[ "${#PUBS[@]}" -ge 1 ] || { echo "no devices registered, run device-register first" >&2; exit 1; }
+for p in "$S" "$SL" "$M"; do
+  [ -e "$p" ] && { echo "safe already exists, refusing: $p" >&2; exit 1; }
+done
+
+umask 077
+PW=""
+DONE=0
+cleanup() {
+  PW=""; unset PW
+  if [ "$DONE" != 1 ]; then
+    echo "FAILED, removing partial safe" >&2
+    rm -rf "$S" "$SL" "$M"
+  fi
+}
+trap cleanup EXIT
+
+mkdir -p "$S" "$SL" "$M"
+
+# random password, held only in this shell's memory
+PW="$(head -c 32 /dev/urandom | base64 -w0)"
+
+# 1. create the empty encrypted safe; password goes in via a pipe, not a file or argv
+echo "=== gocryptfs prints the MASTER KEY below. Write it on paper NOW. ==="
+gocryptfs -init -q=false -passfile <(printf %s "$PW") "$S"
+echo "=== end of master key ==="
+
+# 2. wrap the password to every registered device
+for p in "${PUBS[@]}"; do
+  d="$(basename "$p" .pub)"
+  printf %s "$PW" | age -r "$(cat "$p")" -o "$SL/slot-$d.age"
+  echo "slot written: $d ($(stat -c %s "$SL/slot-$d.age") bytes)"
+done
+
+# 3. password is wiped by the exit trap
+DONE=1
+echo
+echo "safe '$NAME' created: $S"
+echo "mount point:          $M"
+echo "slots:                ${#PUBS[@]}"
+echo "Clear your terminal scrollback so the master key is not left on screen."
