@@ -7,7 +7,7 @@ function that does the work. main() lists them in order; nothing is hidden elsew
 There is no lock file: a second unlock simply makes a second request, and the authenticator
 flags it in red.
 """
-import base64, json, os, signal, sys, time
+import base64, json, os, signal, subprocess, sys, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -78,11 +78,28 @@ def encode_request(req):
 
 def show_request(req):
     """On THIS terminal, the channel an attacker cannot edit: what you compare with the authenticator."""
+    fp = show_fingerprint(fingerprint(req))
     until = time.strftime("%H:%M:%S", time.localtime(req["exp"]))
+
     say(f"\nUNLOCK REQUEST for safe {req['safe']!r}\n"
-        f"  fingerprint:  {show_fingerprint(fingerprint(req))}   <- compare with the authenticator\n"
+        f"  fingerprint:  {fp}   <- compare with the authenticator\n"
         f"  valid until:  ~{until} ({TTL // 60}m)\n"
         f"  request id:   {req['id'][:8]}...")
+
+    payload = json.dumps(
+        {"safe": req["safe"], "fingerprint": fp},
+        separators=(",", ":")
+    )
+
+    qr = subprocess.run(
+        ["qrencode", "-t", "ANSIUTF8"],
+        input=payload,
+        text=True,
+        capture_output=True,
+        check=True
+    )
+
+    say(qr.stdout)
 
 
 # ---- 3. publish, and confirm that our own request really appeared
