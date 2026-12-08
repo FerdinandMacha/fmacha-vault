@@ -54,6 +54,7 @@ SERVER_CONF_FIELDS = {**CONF_FIELDS,
 # =============================================================================
 FINGERPRINT_FIELDS = ("server", "safe", "id", "exp", "box")   # order matters: both sides use it
 FINGERPRINT_LEN = 16      # hex characters
+DEVICE_FP_LEN = 12        # hex characters of a device public key's fingerprint (auth-init, device-register)
 TTL = 300                 # seconds the server waits for a reply; a request's "exp" is now + TTL
 MAX_MESSAGE = 4096        # ntfy message limit in bytes; checked before sending (Q6)
 POLL_WINDOW = "15m"       # how far back the authenticator looks for other requests (ntfy's clock)
@@ -140,6 +141,14 @@ def fingerprint(req):
 
 def show_fingerprint(fp):
     return "-".join(fp[i:i + 4] for i in range(0, len(fp), 4))
+
+
+def device_fingerprint(pubkey):
+    """Fingerprint of a device public key: what auth-init prints on the authenticator and
+    what the server recomputes when the device is registered (same value as the old
+    `printf %s $PUB | sha256sum | cut -c1-12`)."""
+    check_name("pubkey", pubkey, "public key")
+    return hashlib.sha256(pubkey.encode()).hexdigest()[:DEVICE_FP_LEN]
 
 
 def normalize_fingerprint(text):
