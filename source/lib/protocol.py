@@ -11,7 +11,7 @@ Time is only a hint: nothing here compares one machine's clock with another's.
 import hashlib, json, re, sys
 from pathlib import Path
 
-PROTOCOL_VERSION = 1      # request field "v". Anything else is refused with a clear message.
+PROTOCOL_VERSION = 2      # request field "v". Anything else is refused with a clear message.
 
 # =============================================================================
 # NAME RULES: one definition per kind of value, used by every script.
@@ -22,6 +22,7 @@ RULES = {
     "device": (r"[a-z0-9][a-z0-9-]{0,30}",            "device name: file name and key in 'slots'"),
     "label":  (r"[A-Za-z0-9-]{1,24}",                 "vault label (HOST_LABEL): shown to the owner"),
     "pubkey": (r"age1[a-z0-9]{58}",                   "age X25519 public key; goes to 'age -r', must not look like an option"),
+    "boxkey": (r"[A-Za-z0-9+/]{43}=",               "raw 32-byte X25519 public key; base64-encoded"),
     "id":     (r"[a-f0-9]{32}",                       "request id: reply tag and file name"),
     "ntfy":   (r"https://[A-Za-z0-9.-]+(:[0-9]{1,5})?", "ntfy base URL: https, host[:port], no path"),
     "topic":  (r"[A-Za-z0-9-]{8,100}",                "ntfy topic: goes into a URL"),
@@ -37,7 +38,7 @@ REQUEST_FIELDS = {
     "safe":   (str,  "safe",   "shown to you"),
     "id":     (str,  "id",     "this request; the reply is tagged with it"),
     "exp":    (int,  None,     "unix time the server stops waiting: a hint for the owner, never compared between machines"),
-    "box":    (str,  "pubkey", "the one-time lockbox: public key the password is re-encrypted to"),
+    "box":    (str,  "boxkey", "the one-time raw X25519 lockbox public key the password is re-encrypted to"),
     "slots":  (dict, None,     "device name -> base64 slot; a device reads only its own entry"),
 }
 CONF_FIELDS = {           # pairing file on the authenticator, and the part of unlock.conf both share

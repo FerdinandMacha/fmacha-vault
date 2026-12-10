@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
 
-from crypto import DecryptError, decrypt, encrypt  # noqa: E402
+from crypto import DecryptError, decrypt, read_age_secret, seal_lockbox  # noqa: E402
 from protocol import (FINGERPRINT_LEN, Refused, check_name, fingerprint, load_conf,  # noqa: E402
                       normalize_fingerprint, parse_request, show_fingerprint)
 from transport import Ntfy, TransportError  # noqa: E402
@@ -168,7 +168,8 @@ def release(req, slot, conf):
         password = decrypt(slot, identity_file=KEYS / "device.key")
     except DecryptError as e:
         raise Refused(f"this device's key cannot open its slot in the request ({e})")
-    reply = encrypt(password, req["box"])
+    identity_secret = read_age_secret(KEYS / "device.key")
+    reply = seal_lockbox(password, req["box"], identity_secret, req["id"])
     try:
         Ntfy(conf["NTFY"], conf["TOPIC"]).publish(reply, tags=req["id"])
     except TransportError as e:

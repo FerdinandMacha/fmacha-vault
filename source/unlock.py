@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
 
-from crypto import DecryptError, Lockbox  # noqa: E402
+from crypto import DecryptError, Lockbox, age_public_raw  # noqa: E402
 from mount import WrongPassword, check_mount_point, is_mounted, mount  # noqa: E402
 from protocol import (CONFIRM_WAIT, POLL_INTERVAL, PROTOCOL_VERSION, SERVER_CONF_FIELDS,  # noqa: E402
                       TTL, Refused, check_name, check_request, check_size, fingerprint,
@@ -62,6 +62,18 @@ def load_slots(safe):
         device = check_name("device", f.name[len("slot-"):-len(".age")], f"slot file {f.name}")
         slots[device] = base64.b64encode(f.read_bytes()).decode()
     return slots
+
+
+def load_device_public_keys(safe):
+    """Raw X25519 public keys for the devices that have slots for this safe."""
+    public_keys = []
+    for f in sorted((SLOTS / safe).glob("slot-*.age")):
+        device = f.name[len("slot-"):-len(".age")]
+        public_file = META / "devices" / f"{device}.pub"
+        if not public_file.is_file():
+            raise Refused(f"registered device {device!r} has no public key at {public_file}")
+        public_keys.append(age_public_raw(public_file.read_text().strip()))
+    return public_keys
 
 
 # ---- 2. the request
@@ -123,12 +135,13 @@ def wait_and_mount(ntfy, req, lockbox, sent, conf):
     """Anyone can publish to the topic, even encrypt to our public lockbox key. So a reply
     only counts once its password really mounts the safe; anything else is ignored."""
     safe = req["safe"]
+    device_public_keys = load_device_public_keys(safe)
 
     def accept(event):
         if req["id"] not in (event.get("tags") or []):
             return None                                   # not a reply to this request
         try:
-            password = lockbox.open(event.get("message", ""))
+            password = lockbox.open(event.get("message", ""), req["id"], device_public_keys)
         except DecryptError:
             say("ignored a reply that does not open with our lockbox (junk)")
             return None

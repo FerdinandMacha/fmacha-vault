@@ -66,6 +66,9 @@ def make_device(auth_root, ntfy_url):
     (auth_root / "conf").mkdir(exist_ok=True)
     subprocess.run(["age-keygen", "-o", str(keys / "device.key")], capture_output=True, check=True)
     (keys / "device.name").write_text(DEVICE + "\n")
+    (keys / "device.pub").write_text(subprocess.run(
+        ["age-keygen", "-y", str(keys / "device.key")], capture_output=True,
+        text=True, check=True).stdout)
     (auth_root / "conf" / f"{LABEL}.conf").write_text(f"NTFY={ntfy_url}\nTOPIC={TOPIC}\nHOST_LABEL={LABEL}\n")
     return subprocess.run(["age-keygen", "-y", str(keys / "device.key")],
                           capture_output=True, text=True, check=True).stdout.strip()

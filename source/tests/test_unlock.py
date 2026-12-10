@@ -16,6 +16,8 @@ pub = make_device(auth, mock.url)
 
 # ---- the server's vault, as vault-init / safe-init would leave it
 meta = srv / "vault" / "meta-data"
+(meta / "devices").mkdir(parents=True)
+(meta / "devices" / f"{DEVICE}.pub").write_text(pub + "\n")
 (meta / "slots" / "test-safe1").mkdir(parents=True)
 (meta / "slots" / "test-safe1" / f"slot-{DEVICE}.age").write_bytes(make_slot(pub))
 (meta / "unlock.conf").write_text(f"NTFY={mock.url}\nTOPIC={TOPIC}\nHOST_LABEL={LABEL}\nIDLE=2h\n# junk\n")
@@ -94,12 +96,14 @@ reset(); t, res = start()
 req, msg = request_on_topic()
 check(len(req["slots"]) == 1 and req["server"] == LABEL and req["safe"] == "test-safe1", "request carries the right fields")
 check(req["exp"] - time.time() > 290, "request is valid for about TTL")
-n.publish("-----BEGIN AGE ENCRYPTED FILE-----\njunk", tags=req["id"])          # junk with our tag
-n.publish(C.encrypt(b"wrong-password", req["box"]), tags=req["id"])            # opens, but the password is wrong
-n.publish(C.encrypt(PASSWORD, req["box"]), tags="f" * 32)                       # right password, wrong tag
+identity_raw = C.read_age_secret(auth / "keys" / "device.key")
+n.publish("not-base64!", tags=req["id"])                                      # junk with our tag
+n.publish(C.seal_lockbox(b"wrong-password", req["box"], identity_raw, req["id"]), tags=req["id"])
+n.publish(C.seal_lockbox(PASSWORD, req["box"], identity_raw, req["id"]), tags="f" * 32)
 time.sleep(2.5)
 check(t.is_alive() and not MARK.exists(), "hostile replies did not mount anything; unlock keeps waiting")
-out = run_approve(auth, msg, f"proceed\n{printed_fingerprint()}\ny\n")          # the fingerprint typed is unlock's own
+n.publish(msg)  # Keep the request latest; approve.py intentionally examines each topic's latest message.
+out = run_approve(auth, msg, "y\n", args=f"{req['safe']} {printed_fingerprint()}")
 check("approved. reply sent" in out, "approve released after the fingerprint from unlock's terminal")
 finished(t, res, "happy path", 0, "unlocked 'test-safe1'")
 check(MARK.exists(), "the safe is mounted")

@@ -3,7 +3,7 @@
 **Request (server to you, as the ntfy message).** One compact JSON object on one line:
 
 ```json
-{"v":1,"server":"myserver","safe":"safe1","id":"<32 hex>","exp":1763730000,"box":"age1...","slots":{"fedora":"<base64 of the slot file>"}}
+{"v":2,"server":"myserver","safe":"safe1","id":"<32 hex>","exp":1763730000,"box":"<base64 of 32 raw X25519 bytes>","slots":{"fedora":"<base64 of the slot file>"}}
 ```
 
 A request holds **one lockbox and many slots**. They are two different things that protect two different legs of the journey:
@@ -34,9 +34,9 @@ The naming does make this confusing, so a clearer annotation would help. `box` c
 
 **Reply (you to the server).** This is as small as it gets:
 
-* The message body is the **age-armored ciphertext of the password**, encrypted to `box`. Nothing else is in it.
+* The message body is base64 of `12-byte nonce || ChaCha20-Poly1305 ciphertext/tag`. The key is HKDF-SHA256 of the X25519 shared secret, with context `fmacha-vault-lockbox-v1:<request id>`.
 * The request `id` goes in the ntfy **`Tags` header**.
-* The server subscribes with `.../json?tags=<id>`, takes `message`, and pipes it into `age -d -i lockbox.key`. If it decrypts, that is the password. If it doesn't, it's junk and gets ignored.
+* The server decodes the reply, uses the lockbox private key and the enrolling device public key to derive the same shared secret, and decrypts the password. If it doesn't decrypt, it is junk and gets ignored.
 
 The lockbox is created per request. A reply for any other request can't be decrypted by this lockbox, and replies for other ids don't arrive because of the tag. The server should still check `id in event["tags"]` itself, in case ntfy's server-side filtering misbehaves. The JSON event always carries the tags.
 
@@ -44,7 +44,7 @@ The lockbox is created per request. A reply for any other request can't be decry
 
 ## Technology
 
-Python 3 (installed on Fedora by default) with only the standard library, plus the `age` binary through `subprocess`. JSON, HTTP and hashing are built in, so there's no `curl`, `jq`, `base64`, `sha256sum` or `awk`. The password is never in an argument or a file. It goes through stdin and stdout of `age` only. The server's mount flow (gocryptfs, fusermount) stays in bash, where it fits.
+Python 3 with the standard library, `cryptography` for raw X25519/HKDF-SHA256/ChaCha20-Poly1305, and the `age` binary through `subprocess` for encrypted slots. The password is never in an argument or a file.
 
 ## `approve`
 
@@ -79,12 +79,12 @@ The test should run on the authenticator side and will use the config and key fi
 
 | Field | Meaning | Where the real value comes from |
 |---|---|---|
-| `v` | protocol version | the constant `1` |
+| `v` | protocol version | the constant `2` |
 | `server` | which vault is asking | `HOST_LABEL` in `vault/meta-data/unlock.conf`. It must equal `HOST_LABEL` in the authenticator's `conf/<label>.conf` |
 | `safe` | which safe | the directory name `test-safe1` under `vault/safes/` |
 | `id` | this request | 32 random hex characters made per request (`os.urandom(16).hex()`) |
 | `exp` | expiry | the current unix time plus 300 seconds |
-| `box` | the lockbox public key | the `age1...` output of a fresh `age-keygen`. Its private half stays with `test.py` |
+| `box` | the raw lockbox public key | base64 of 32 bytes from a fresh X25519 keypair. Its private half stays with `test.py` |
 | `slots` | one slot per device | `{"test-authenticator1": base64(<slot file>)}` |
 
 For the real slot, replace the dummy one in `approved-test.py` with:
@@ -98,7 +98,7 @@ slots = {f.stem.removeprefix("slot-"): base64.b64encode(f.read_bytes()).decode()
 
 | Part | Content |
 |---|---|
-| ntfy `message` | armored ciphertext (`-----BEGIN AGE ENCRYPTED FILE-----` ... `END`), made by `age -d -i device.key <slot> \| age -a -r <box>` |
+| ntfy `message` | base64 of `12-byte nonce \|\| ChaCha20-Poly1305 ciphertext/tag` |
 | ntfy `tags` | the request `id` |
 
 The Firefox card shows the tag as `Tags: <id>`, which is how you can recognise a reply.
@@ -110,7 +110,7 @@ The Firefox card shows the tag as `Tags: <id>`, which is how you can recognise a
 * **After `req = json.loads(...)`:** inspect `req`. Every field in the table should be there.
 * **After `slot = base64.b64decode(...)`:** `len(slot)` should be **244**, the file size on disk. If it isn't, the slot in the request isn't the file's content.
 * **After `pw = run_age(...)`:** `len(pw)` should be **44**, if `safe-init` made the password as `head -c 32 /dev/urandom | base64 -w0`. A real password means the slot and the device key match.
-* **After `reply = ...`:** it should start with `-----BEGIN AGE`.
+* **After `reply = ...`:** it should be base64 text with a 28-byte minimum payload (12-byte nonce plus 16-byte tag).
 
 Two practical things:
 

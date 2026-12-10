@@ -65,7 +65,7 @@ def build_request(config, device, box, encrypted_password):
     request_id = os.urandom(16).hex()
     expires_at = int(time.time()) + REPLY_TIMEOUT
     request = {
-        "v": 1,
+        "v": 2,
         "server": server,
         "safe": SAFE,
         "id": request_id,
