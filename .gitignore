@@ -1,0 +1,4 @@
+# IntelliJ / Android Studio IDE files
+.idea/
+*.iml
+.DS_Store

@@ -1,0 +1,24 @@
+# Built application files (APK, AAR)
+*.apk
+*.aar
+
+# IntelliJ / Android Studio IDE files
+.idea/
+*.iml
+.DS_Store
+
+# Gradle and Build outputs
+.gradle/
+build/
+**/build/
+
+# Local configuration & properties
+local.properties
+
+# Native C/C++ build directories
+.cxx/
+.externalNativeBuild/
+
+# Captures and profiling
+captures/
+*.hprof
