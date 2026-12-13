@@ -17,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +45,8 @@ fun PairingScreen(keyStoreStatus: String, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var pairings by remember { mutableStateOf<List<PairingConfig>>(emptyList()) }
     var isScanning by remember { mutableStateOf(false) }
+    var isLoadingPairings by remember { mutableStateOf(true) }
+    var revealedTopics by remember { mutableStateOf<Set<String>>(emptySet()) }
     var status by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -84,6 +87,8 @@ fun PairingScreen(keyStoreStatus: String, modifier: Modifier = Modifier) {
             error = "A saved pairing config is invalid: ${e.message}"
         } catch (_: IOException) {
             error = "Could not read saved pairing configs."
+        } finally {
+            isLoadingPairings = false
         }
     }
 
@@ -99,10 +104,29 @@ fun PairingScreen(keyStoreStatus: String, modifier: Modifier = Modifier) {
         HorizontalDivider()
         Text("Paired servers")
 
-        if (pairings.isEmpty()) {
-            Text("No servers paired yet.")
-        } else {
-            pairings.forEach { config -> Text(config.hostLabel) }
+        when {
+            isLoadingPairings -> Text("Loading saved pairings…")
+            pairings.isEmpty() -> Text("No servers paired yet.")
+            else -> pairings.forEach { config ->
+                val topicIsVisible = config.hostLabel in revealedTopics
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Server: ${config.hostLabel}")
+                    Text("NTFY: ${config.ntfy}")
+                    Text("TOPIC: ${if (topicIsVisible) config.topic else "•••••••• (hidden)"}")
+                    TextButton(
+                        onClick = {
+                            revealedTopics = if (topicIsVisible) {
+                                revealedTopics - config.hostLabel
+                            } else {
+                                revealedTopics + config.hostLabel
+                            }
+                        },
+                    ) {
+                        Text(if (topicIsVisible) "Hide topic" else "Show topic")
+                    }
+                }
+                HorizontalDivider()
+            }
         }
 
         if (isScanning) {
@@ -129,14 +153,20 @@ fun PairingScreen(keyStoreStatus: String, modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {
-            Button(onClick = {
-                error = null
-                status = null
-                isScanning = true
-            }) {
+            Button(
+                enabled = !isLoadingPairings,
+                onClick = {
+                    error = null
+                    status = null
+                    isScanning = true
+                },
+            ) {
                 Text("Scan pairing QR code")
             }
-            OutlinedButton(onClick = { configPicker.launch(arrayOf("*/*")) }) {
+            OutlinedButton(
+                enabled = !isLoadingPairings,
+                onClick = { configPicker.launch(arrayOf("*/*")) },
+            ) {
                 Text("Import unlock.conf")
             }
         }
