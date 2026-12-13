@@ -172,7 +172,7 @@ class ApprovalTest {
     fun approveWithUnacceptedAlertsNeverAsksForThePattern() {
         val prepared = prepare(now = fx.EXP + 1)
         val vault = PinGatedKeyVault(targetContext, "approval_alerts_${UUID.randomUUID()}", minimumLevel)
-        val result = awaitWithActivity<ReplyMessage> { activity, done ->
+        val result = awaitWithActivity { activity, done ->
             Approval.approve(activity, vault, prepared, alertsAccepted = false, onResult = done)
         }
         assertTrue("Expected Refused, got $result", result.exceptionOrNull() is Refused)
@@ -187,13 +187,13 @@ class ApprovalTest {
         val vault = PinGatedKeyVault(targetContext, "approval_test_${UUID.randomUUID()}", minimumLevel)
         try {
             Log.w(APPROVAL_TAG, "Prompt 1 of 2: enrollment of the fixture key")
-            awaitWithActivity<SecurityLevel> { activity, done ->
+            awaitWithActivity { activity, done ->
                 vault.enroll(activity, fx.DEVICE_SECRET.toByteArray(Charsets.UTF_8), fx.DEVICE_PUBLIC, done)
             }.getOrThrow()
 
             val prepared = prepare()
             Log.w(APPROVAL_TAG, "Prompt 2 of 2: approval of safe ${prepared.request.safe}")
-            val reply = awaitWithActivity<ReplyMessage> { activity, done ->
+            val reply = awaitWithActivity { activity, done ->
                 Approval.approve(activity, vault, prepared, alertsAccepted = false, onResult = done)
             }.getOrThrow()
 
