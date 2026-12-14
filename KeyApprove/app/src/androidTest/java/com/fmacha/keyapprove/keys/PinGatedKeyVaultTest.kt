@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.security.KeyStore
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -93,6 +94,16 @@ class PinGatedKeyVaultTest {
         val level = vault.generateKey()
         Log.i(TAG, "securityLevel=$level")
         assertTrue(level == SecurityLevel.TRUSTED_ENVIRONMENT || level == SecurityLevel.STRONGBOX)
+    }
+
+    @Test
+    fun capabilityProbeRemovesItsTemporaryKey() {
+        val level = vault.probeSecurityLevel()
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+
+        assertTrue(level in SecurityLevel.entries)
+        assertFalse(vault.hasKey())
+        assertFalse(keyStore.aliases().toList().any { it.startsWith("${vault.alias}.probe.") })
     }
 
     @Test

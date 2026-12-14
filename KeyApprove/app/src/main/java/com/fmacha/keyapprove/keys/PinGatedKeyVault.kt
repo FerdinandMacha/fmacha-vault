@@ -16,6 +16,7 @@ import androidx.fragment.app.FragmentActivity
 import java.io.File
 import java.io.IOException
 import java.security.KeyStore
+import java.util.UUID
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -41,7 +42,7 @@ sealed class KeyVaultException(message: String, cause: Throwable? = null) : Exce
 
 /**
  * Holds one secret (the age private key) as an AES-GCM blob. The AES key lives in the Android
- * Keystore, is hardware-backed, and needs the screen-lock PIN for every single use.
+ * Keystore, is hardware-backed when available, and needs the screen-lock PIN for every single use.
  *
  * Results arrive on the main thread through callbacks, because the PIN prompt is asynchronous.
  */
@@ -69,31 +70,51 @@ class PinGatedKeyVault(
 
     // ---- the key
 
-    fun generateKey(): SecurityLevel {
+    fun generateKey(): SecurityLevel = generateKey(minimumLevel)
+
+    private fun generateKey(requiredLevel: SecurityLevel): SecurityLevel {
         val keyguard = context.getSystemService(KeyguardManager::class.java)
         if (!keyguard.isDeviceSecure) throw KeyVaultException.NoScreenLock()
         if (hasKey()) throw KeyVaultException.AlreadyEnrolled()
 
         try {
-            createKey(strongBox = true)
+            createKey(alias, strongBox = true)
         } catch (_: StrongBoxUnavailableException) {
-            createKey(strongBox = false)
+            createKey(alias, strongBox = false)
         }
 
         val level = securityLevel()
 
         Log.i("PinGatedKeyVault", "raw=${keyInfo().securityLevel} insideSecureHw=${keyInfo().isInsideSecureHardware}")
 
-        if (level.ordinal < minimumLevel.ordinal) {
+        if (level.ordinal < requiredLevel.ordinal) {
             reset()
             throw KeyVaultException.SoftwareOnly()
         }
         return level
     }
 
-    private fun createKey(strongBox: Boolean) {
+    fun probeSecurityLevel(): SecurityLevel {
+        val keyguard = context.getSystemService(KeyguardManager::class.java)
+        if (!keyguard.isDeviceSecure) throw KeyVaultException.NoScreenLock()
+
+        val probeAlias = "$alias.probe.${UUID.randomUUID()}"
+        try {
+            try {
+                createKey(probeAlias, strongBox = true)
+            } catch (_: StrongBoxUnavailableException) {
+                keyStore.deleteEntry(probeAlias)
+                createKey(probeAlias, strongBox = false)
+            }
+            return securityLevel(probeAlias)
+        } finally {
+            keyStore.deleteEntry(probeAlias)
+        }
+    }
+
+    private fun createKey(keyAlias: String, strongBox: Boolean) {
         val spec = KeyGenParameterSpec.Builder(
-            alias,
+            keyAlias,
             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
         )
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
@@ -108,13 +129,17 @@ class PinGatedKeyVault(
             .generateKey()
     }
 
-    fun keyInfo(): KeyInfo {
-        val key = (keyStore.getKey(alias, null) as? SecretKey) ?: throw KeyVaultException.NotEnrolled()
+    fun keyInfo(): KeyInfo = keyInfo(alias)
+
+    private fun keyInfo(keyAlias: String): KeyInfo {
+        val key = (keyStore.getKey(keyAlias, null) as? SecretKey) ?: throw KeyVaultException.NotEnrolled()
         val factory = SecretKeyFactory.getInstance(key.algorithm, PROVIDER)
         return factory.getKeySpec(key, KeyInfo::class.java) as KeyInfo
     }
 
-    fun securityLevel(): SecurityLevel = when (keyInfo().securityLevel) {
+    fun securityLevel(): SecurityLevel = securityLevel(alias)
+
+    private fun securityLevel(keyAlias: String): SecurityLevel = when (keyInfo(keyAlias).securityLevel) {
         KeyProperties.SECURITY_LEVEL_STRONGBOX -> SecurityLevel.STRONGBOX
         KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> SecurityLevel.TRUSTED_ENVIRONMENT
         else -> SecurityLevel.SOFTWARE
@@ -192,9 +217,30 @@ class PinGatedKeyVault(
         secret: ByteArray,
         publicKey: String,
         onResult: (Result<SecurityLevel>) -> Unit,
+    ) = enroll(
+        activity,
+        secret,
+        publicKey,
+        acceptSoftwareFallback = false,
+        onResult = onResult,
+    )
+
+    fun enroll(
+        activity: FragmentActivity,
+        secret: ByteArray,
+        publicKey: String,
+        acceptSoftwareFallback: Boolean,
+        onResult: (Result<SecurityLevel>) -> Unit,
     ) {
         val level = try {
-            generateKey()
+            val requiredLevel = if (
+                acceptSoftwareFallback && minimumLevel == SecurityLevel.TRUSTED_ENVIRONMENT
+            ) {
+                SecurityLevel.SOFTWARE
+            } else {
+                minimumLevel
+            }
+            generateKey(requiredLevel)
         } catch (e: Exception) {
             secret.fill(0)
             return onResult(Result.failure(e.asVaultException()))

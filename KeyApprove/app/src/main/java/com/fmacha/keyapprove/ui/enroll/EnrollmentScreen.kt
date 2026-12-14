@@ -67,6 +67,7 @@ fun EnrollmentScreen(
     var isEnrolling by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var showResetDialog by remember { mutableStateOf(false) }
+    var showSoftwareFallbackDialog by remember { mutableStateOf(false) }
 
     // Simple file persistence for the device name, matching the Python runbook's keys/device.name
     val nameFile = remember(context) { File(context.filesDir, "device.name") }
@@ -88,11 +89,19 @@ fun EnrollmentScreen(
     // Live validation using your existing Protocol rules
     val isNameValid = Protocol.isValidName("device", deviceName)
 
-    fun enroll() {
+    fun enroll(acceptSoftwareFallback: Boolean = false) {
         scope.launch {
             error = null
             isEnrolling = true
             try {
+                if (!acceptSoftwareFallback) {
+                    val detectedLevel = withContext(Dispatchers.IO) { vault.probeSecurityLevel() }
+                    if (detectedLevel == SecurityLevel.SOFTWARE) {
+                        showSoftwareFallbackDialog = true
+                        return@launch
+                    }
+                }
+
                 // 1. Generate the age keypair using kage
                 val identity = X25519Identity.new()
                 val secretBytes = identity.encodeToString().toByteArray(Charsets.UTF_8)
@@ -100,9 +109,12 @@ fun EnrollmentScreen(
 
                 // 2. Wrap the callback-based vault.enroll into a suspend function
                 val result = suspendCancellableCoroutine { cont ->
-                    vault.enroll(activity, secretBytes, pubKey) {
-                        cont.resume(it)
-                    }
+                    vault.enroll(
+                        activity,
+                        secretBytes,
+                        pubKey,
+                        acceptSoftwareFallback = acceptSoftwareFallback,
+                    ) { cont.resume(it) }
                 }
 
                 result.fold(
@@ -279,6 +291,35 @@ fun EnrollmentScreen(
                     Text("Cancel")
                 }
             }
+        )
+    }
+
+    if (showSoftwareFallbackDialog) {
+        AlertDialog(
+            onDismissRequest = { showSoftwareFallbackDialog = false },
+            title = { Text("Use a software-backed key?") },
+            text = {
+                Text(
+                    "This device cannot protect the enrollment key with secure hardware. " +
+                        "A software-backed key is less secure because it lacks hardware isolation. " +
+                        "Continue only if you accept this reduced protection.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showSoftwareFallbackDialog = false
+                        enroll(acceptSoftwareFallback = true)
+                    },
+                ) {
+                    Text("Use Software Key")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSoftwareFallbackDialog = false }) {
+                    Text("Cancel")
+                }
+            },
         )
     }
 }
