@@ -1,4 +1,4 @@
-package com.fmacha.keystoretestspike.ui.theme
+package com.fmacha.keyapprove.ui.theme
 
 import androidx.compose.ui.graphics.Color
 

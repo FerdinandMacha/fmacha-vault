@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace = "com.fmacha.keystoretestspike"
+    namespace = "com.fmacha.keyapprove"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.fmacha.keystoretestspike"
+        applicationId = "com.fmacha.keyapprove"
         minSdk = 31
         targetSdk = 37
         versionCode = 1

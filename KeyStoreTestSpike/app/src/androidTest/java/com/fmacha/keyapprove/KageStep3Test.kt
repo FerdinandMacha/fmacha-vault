@@ -1,4 +1,4 @@
-package com.fmacha.keystoretestspike
+package com.fmacha.keyapprove
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry

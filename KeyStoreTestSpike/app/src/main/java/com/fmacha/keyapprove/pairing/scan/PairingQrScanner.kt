@@ -1,4 +1,4 @@
-package com.fmacha.keystoretestspike.pairing.scan
+package com.fmacha.keyapprove.pairing.scan
 
 import android.Manifest
 import android.content.pm.PackageManager

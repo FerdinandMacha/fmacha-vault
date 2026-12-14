@@ -1,4 +1,4 @@
-package com.fmacha.keystoretestspike.pairing.scan
+package com.fmacha.keyapprove.pairing.scan
 
 import android.graphics.Bitmap
 import com.google.mlkit.vision.barcode.BarcodeScanning

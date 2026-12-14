@@ -1,4 +1,4 @@
-package com.fmacha.keystoretestspike
+package com.fmacha.keyapprove
 
 import androidx.fragment.app.FragmentActivity
 import java.io.ByteArrayInputStream

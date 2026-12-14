@@ -1,4 +1,4 @@
-package com.fmacha.keystoretestspike
+package com.fmacha.keyapprove
 
 /** Validated pairing settings imported from the server's unlock.conf. */
 data class PairingConfig(

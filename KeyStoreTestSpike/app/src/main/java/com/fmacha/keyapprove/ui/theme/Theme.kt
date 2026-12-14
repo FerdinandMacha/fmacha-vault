@@ -1,6 +1,5 @@
-package com.fmacha.keystoretestspike.ui.theme
+package com.fmacha.keyapprove.ui.theme
 
-import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme

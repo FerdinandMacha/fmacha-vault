@@ -1,4 +1,4 @@
-package com.fmacha.keystoretestspike.ui.pairing
+package com.fmacha.keyapprove.ui.pairing
 
 import android.content.Context
 import android.net.Uri
@@ -28,11 +28,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.fmacha.keystoretestspike.PairingConfig
-import com.fmacha.keystoretestspike.PairingParser
-import com.fmacha.keystoretestspike.PairingStore
-import com.fmacha.keystoretestspike.Refused
-import com.fmacha.keystoretestspike.pairing.scan.PairingQrScanner
+import com.fmacha.keyapprove.PairingConfig
+import com.fmacha.keyapprove.PairingParser
+import com.fmacha.keyapprove.PairingStore
+import com.fmacha.keyapprove.Refused
+import com.fmacha.keyapprove.pairing.scan.PairingQrScanner
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

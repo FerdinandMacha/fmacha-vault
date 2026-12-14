@@ -1,4 +1,4 @@
-package com.fmacha.keystoretestspike
+package com.fmacha.keyapprove
 
 import android.os.Bundle
 import android.security.keystore.KeyGenParameterSpec
@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
-import com.fmacha.keystoretestspike.ui.pairing.PairingScreen
-import com.fmacha.keystoretestspike.ui.theme.KeyStoreTestSpikeTheme
+import com.fmacha.keyapprove.ui.pairing.PairingScreen
+import com.fmacha.keyapprove.ui.theme.KeyStoreTestSpikeTheme
 import java.security.KeyPairGenerator
 import java.security.spec.ECGenParameterSpec
 

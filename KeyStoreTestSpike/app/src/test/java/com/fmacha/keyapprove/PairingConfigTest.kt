@@ -1,4 +1,4 @@
-package com.fmacha.keystoretestspike
+package com.fmacha.keyapprove
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

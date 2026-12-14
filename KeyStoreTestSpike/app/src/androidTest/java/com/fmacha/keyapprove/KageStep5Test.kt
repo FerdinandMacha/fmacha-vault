@@ -1,4 +1,4 @@
-package com.fmacha.keystoretestspike
+package com.fmacha.keyapprove
 
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
