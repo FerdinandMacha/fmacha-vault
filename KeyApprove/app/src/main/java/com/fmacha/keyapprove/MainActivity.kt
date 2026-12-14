@@ -5,11 +5,18 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
+import com.fmacha.keyapprove.keys.PinGatedKeyVault
+import com.fmacha.keyapprove.ui.approval.ApprovalScreen
 import com.fmacha.keyapprove.ui.pairing.PairingScreen
 import com.fmacha.keyapprove.ui.theme.KeyApproveTheme
 import java.security.KeyPairGenerator
@@ -21,13 +28,28 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
 
         val keyStoreStatus = probeX25519Keystore()
+        val vault = PinGatedKeyVault(this)
         setContent {
             KeyApproveTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    PairingScreen(
-                        keyStoreStatus = keyStoreStatus,
-                        modifier = Modifier.padding(innerPadding),
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        PairingScreen(
+                            keyStoreStatus = keyStoreStatus,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        HorizontalDivider()
+                        ApprovalScreen(
+                            activity = this@MainActivity,
+                            vault = vault,
+                            device = "servo",
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }
