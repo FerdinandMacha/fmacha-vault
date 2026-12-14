@@ -2,6 +2,10 @@ package com.fmacha.keyapprove.core
 
 import androidx.fragment.app.FragmentActivity
 import com.fmacha.keyapprove.keys.PinGatedKeyVault
+import com.fmacha.keyapprove.pairing.PairingConfig
+import com.fmacha.keyapprove.transport.MessageTopic
+import com.fmacha.keyapprove.transport.NtfyTransport
+import com.fmacha.keyapprove.transport.TransportException
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -99,6 +103,69 @@ object Approval {
             emptyList()
         }
         return PreparedApproval(req, device, ownSlot(req, device), alerts)
+    }
+
+    /** The request the owner meant, and the pairing whose topic it came from (the reply goes back there). */
+    class Selection(val prepared: PreparedApproval, val pairing: PairingConfig)
+
+    /**
+     * One look at the latest message of every paired topic. The owner's typed fingerprint selects
+     * the request; the owner never picks by eye. Blocks on the network, so call it off the main thread.
+     */
+    fun prepareFromTopics(
+        pairings: List<PairingConfig>,
+        typedSafe: String,
+        typedFingerprint: String,
+        device: String,
+        nowSeconds: Long = System.currentTimeMillis() / 1000,
+        topicFor: (PairingConfig) -> MessageTopic = { NtfyTransport(it.ntfy, it.topic) },
+    ): Selection {
+        if (pairings.isEmpty()) throw Refused("no paired server: pair this phone with a vault first")
+        Protocol.checkName("device", device, "device name")
+        Protocol.checkName("safe", typedSafe, "safe name")
+        val typed = Protocol.normalizeFingerprint(typedFingerprint)
+        if (!Protocol.isValidTypedFingerprint(typed)) {
+            throw Refused("fingerprint '${typedFingerprint.take(40)}' is not 16 hex characters")
+        }
+
+        val found = mutableListOf<Triple<ApprovalRequest, String, PairingConfig>>()
+        var withoutRequest = 0
+        for (pairing in pairings) {
+            val events = try {
+                topicFor(pairing).poll("latest")
+            } catch (e: TransportException) {
+                throw Refused("cannot read the topic of server '${pairing.hostLabel}' (${e.message})")
+            }
+            val message = events.lastOrNull()?.message
+            val request = message?.let { runCatching { Protocol.parseRequest(it) }.getOrNull() }
+            if (message != null && request != null && request.server == pairing.hostLabel) {
+                found += Triple(request, message, pairing)
+            } else {
+                withoutRequest++
+            }
+        }
+
+        val match = found.firstOrNull { Protocol.fingerprint(it.first) == typed }
+        if (match == null) {
+            if (found.isEmpty()) {
+                throw Refused("the latest message on every paired topic is not a valid request (already answered, junk or attack). $INTRUSION")
+            }
+            throw Refused(
+                "${found.size} valid request(s) found ($withoutRequest topic(s) without one), but none has " +
+                        "the fingerprint you typed (stale, substituted or mistyped). $INTRUSION"
+            )
+        }
+        val (_, message, pairing) = match
+        return Selection(prepare(message, setOf(pairing.hostLabel), typedSafe, typedFingerprint, device, nowSeconds), pairing)
+    }
+
+    /** Publishes the reply, tagged with the request id. Blocks on the network. */
+    fun publishReply(topic: MessageTopic, reply: ReplyMessage) {
+        try {
+            topic.publish(reply.body, reply.tag)
+        } catch (e: TransportException) {
+            throw Refused("publishing the reply failed (${e.message}); check the vault terminal before approving again")
+        }
     }
 
     private fun ownSlot(req: ApprovalRequest, device: String): ByteArray {

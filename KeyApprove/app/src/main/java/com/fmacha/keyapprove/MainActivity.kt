@@ -3,26 +3,26 @@ package com.fmacha.keyapprove
 import android.os.Bundle
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
+import androidx.fragment.app.FragmentActivity
 import com.fmacha.keyapprove.ui.pairing.PairingScreen
-import com.fmacha.keyapprove.ui.theme.KeyStoreTestSpikeTheme
+import com.fmacha.keyapprove.ui.theme.KeyApproveTheme
 import java.security.KeyPairGenerator
 import java.security.spec.ECGenParameterSpec
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
         val keyStoreStatus = probeX25519Keystore()
         setContent {
-            KeyStoreTestSpikeTheme {
+            KeyApproveTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     PairingScreen(
                         keyStoreStatus = keyStoreStatus,

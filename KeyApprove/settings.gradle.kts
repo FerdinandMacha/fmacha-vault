@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "KeyStoreTestSpike"
+rootProject.name = "KeyApprove"
 include(":app")

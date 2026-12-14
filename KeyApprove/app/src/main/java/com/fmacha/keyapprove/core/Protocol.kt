@@ -25,11 +25,12 @@ object Protocol {
     private val rules = mapOf(
         "safe" to "[a-z0-9][a-z0-9-]{0,30}",
         "device" to "[a-z0-9][a-z0-9-]{0,30}",
-        "label" to "[-A-Za-z0-9]{1,24}",
+        "label" to "[A-Za-z0-9-]{1,24}",
         "pubkey" to "age1[a-z0-9]{58}",
         "id" to "[a-f0-9]{32}",
-        "ntfy" to "https://[-A-Za-z0-9.]+(:[0-9]{1,5})?",
-        "topic" to "[-A-Za-z0-9]{8,100}",
+        "ntfy" to "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?",
+        "topic" to "[A-Za-z0-9-]{8,100}",
+        "idle" to "([0-9]+[hms])+",
     ).mapValues { Regex(it.value) }
 
     private val typedFingerprint = Regex("[a-f0-9]{$FINGERPRINT_LEN}")
