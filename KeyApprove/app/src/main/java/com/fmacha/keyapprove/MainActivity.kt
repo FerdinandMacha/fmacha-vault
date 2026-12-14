@@ -13,14 +13,24 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
+import com.fmacha.keyapprove.core.Protocol
 import com.fmacha.keyapprove.keys.PinGatedKeyVault
 import com.fmacha.keyapprove.ui.approval.ApprovalScreen
+import com.fmacha.keyapprove.ui.enroll.EnrollmentScreen
 import com.fmacha.keyapprove.ui.pairing.PairingScreen
 import com.fmacha.keyapprove.ui.theme.KeyApproveTheme
+import java.io.File
 import java.security.KeyPairGenerator
 import java.security.spec.ECGenParameterSpec
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,6 +40,10 @@ class MainActivity : FragmentActivity() {
         val keyStoreStatus = probeX25519Keystore()
         val vault = PinGatedKeyVault(this)
         setContent {
+            var deviceName by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(Unit) {
+                deviceName = withContext(Dispatchers.IO) { readDeviceName() }
+            }
             KeyApproveTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Column(
@@ -38,6 +52,13 @@ class MainActivity : FragmentActivity() {
                             .padding(innerPadding)
                             .verticalScroll(rememberScrollState()),
                     ) {
+                        EnrollmentScreen(
+                            activity = this@MainActivity,
+                            vault = vault,
+                            onDeviceNameChanged = { deviceName = it },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        HorizontalDivider()
                         PairingScreen(
                             keyStoreStatus = keyStoreStatus,
                             modifier = Modifier.fillMaxWidth(),
@@ -46,7 +67,7 @@ class MainActivity : FragmentActivity() {
                         ApprovalScreen(
                             activity = this@MainActivity,
                             vault = vault,
-                            device = "servo",
+                            device = deviceName ?: "(not enrolled)",
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -54,6 +75,13 @@ class MainActivity : FragmentActivity() {
             }
         }
     }
+
+    private fun readDeviceName(): String? =
+        File(filesDir, "device.name")
+            .takeIf { it.isFile }
+            ?.readText(Charsets.UTF_8)
+            ?.trim()
+            ?.takeIf { Protocol.isValidName("device", it) }
 
     private fun probeX25519Keystore(): String {
         val alias = "x25519_support_probe"
