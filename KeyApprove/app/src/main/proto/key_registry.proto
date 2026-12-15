@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+option java_package = "com.fmacha.keyapprove.storage.proto";
+option java_multiple_files = true;
+
+message KeyRegistryProto {
+  repeated KeyRegistrationProto registrations = 1;
+}
+
+message KeyRegistrationProto {
+  string vault_name = 1;
+  string safe_name = 2;
+  string device_name = 3;
+  string public_key = 4;
+  KeySecurityLevelProto security_level = 5;
+}
+
+enum KeySecurityLevelProto {
+  KEY_SECURITY_LEVEL_UNSPECIFIED = 0;
+  KEY_SECURITY_LEVEL_SOFTWARE = 1;
+  KEY_SECURITY_LEVEL_TRUSTED_ENVIRONMENT = 2;
+  KEY_SECURITY_LEVEL_STRONGBOX = 3;
+}

@@ -22,15 +22,15 @@ import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import com.fmacha.keyapprove.core.Protocol
 import com.fmacha.keyapprove.keys.PinGatedKeyVault
+import com.fmacha.keyapprove.repository.DefaultEnrollmentRepository
+import com.fmacha.keyapprove.repository.EnrollmentRepository
 import com.fmacha.keyapprove.ui.approval.ApprovalScreen
 import com.fmacha.keyapprove.ui.enroll.EnrollmentScreen
 import com.fmacha.keyapprove.ui.pairing.PairingScreen
 import com.fmacha.keyapprove.ui.theme.KeyApproveTheme
-import java.io.File
 import java.security.KeyPairGenerator
 import java.security.spec.ECGenParameterSpec
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,10 +39,12 @@ class MainActivity : FragmentActivity() {
 
         val keyStoreStatus = probeX25519Keystore()
         val vault = PinGatedKeyVault(this)
+        val enrollmentRepository: EnrollmentRepository = DefaultEnrollmentRepository(applicationContext)
         setContent {
             var deviceName by remember { mutableStateOf<String?>(null) }
             LaunchedEffect(Unit) {
-                deviceName = withContext(Dispatchers.IO) { readDeviceName() }
+                deviceName = enrollmentRepository.activeDeviceName.first()
+                    ?.takeIf { Protocol.isValidName("device", it) }
             }
             KeyApproveTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
@@ -54,7 +56,7 @@ class MainActivity : FragmentActivity() {
                     ) {
                         EnrollmentScreen(
                             activity = this@MainActivity,
-                            vault = vault,
+                            repository = enrollmentRepository,
                             onDeviceNameChanged = { deviceName = it },
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -75,13 +77,6 @@ class MainActivity : FragmentActivity() {
             }
         }
     }
-
-    private fun readDeviceName(): String? =
-        File(filesDir, "device.name")
-            .takeIf { it.isFile }
-            ?.readText(Charsets.UTF_8)
-            ?.trim()
-            ?.takeIf { Protocol.isValidName("device", it) }
 
     private fun probeX25519Keystore(): String {
         val alias = "x25519_support_probe"
