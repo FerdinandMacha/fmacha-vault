@@ -50,6 +50,14 @@ android {
     buildFeatures {
         compose = true
     }
+    sourceSets {
+        getByName("debug").java.directories.add(
+            layout.buildDirectory.dir("generated/java/generateDebugProto/java").get().asFile.path,
+        )
+        getByName("release").java.directories.add(
+            layout.buildDirectory.dir("generated/java/generateReleaseProto/java").get().asFile.path,
+        )
+    }
 }
 
 dependencies {
