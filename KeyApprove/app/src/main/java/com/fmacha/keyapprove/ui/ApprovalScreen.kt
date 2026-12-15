@@ -1,4 +1,4 @@
-package com.fmacha.keyapprove.ui.approval
+package com.fmacha.keyapprove.ui
 
 import android.view.WindowManager
 import androidx.compose.foundation.layout.Arrangement

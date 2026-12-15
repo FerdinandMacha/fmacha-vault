@@ -1,4 +1,4 @@
-package com.fmacha.keyapprove.ui.pairing
+package com.fmacha.keyapprove.ui
 
 import android.content.Context
 import android.net.Uri

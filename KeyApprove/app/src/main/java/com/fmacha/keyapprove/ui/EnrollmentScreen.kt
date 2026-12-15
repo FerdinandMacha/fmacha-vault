@@ -1,4 +1,4 @@
-package com.fmacha.keyapprove.ui.enroll
+package com.fmacha.keyapprove.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

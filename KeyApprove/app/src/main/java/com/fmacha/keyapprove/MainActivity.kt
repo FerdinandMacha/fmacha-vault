@@ -24,9 +24,9 @@ import com.fmacha.keyapprove.core.Protocol
 import com.fmacha.keyapprove.keys.PinGatedKeyVault
 import com.fmacha.keyapprove.repository.DefaultEnrollmentRepository
 import com.fmacha.keyapprove.repository.EnrollmentRepository
-import com.fmacha.keyapprove.ui.approval.ApprovalScreen
-import com.fmacha.keyapprove.ui.enroll.EnrollmentScreen
-import com.fmacha.keyapprove.ui.pairing.PairingScreen
+import com.fmacha.keyapprove.ui.ApprovalScreen
+import com.fmacha.keyapprove.ui.EnrollmentScreen
+import com.fmacha.keyapprove.ui.PairingScreen
 import com.fmacha.keyapprove.ui.theme.KeyApproveTheme
 import java.security.KeyPairGenerator
 import java.security.spec.ECGenParameterSpec
