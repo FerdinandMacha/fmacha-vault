@@ -33,23 +33,22 @@ class KeyRegistryStore internal constructor(
             .firstOrNull { it.vaultName == vaultName && it.safeName == safeName }
             ?.toDomain()
 
-    suspend fun findByDeviceName(deviceName: String): KeyRegistration? =
+    suspend fun findByDeviceName(deviceName: String): List<KeyRegistration> =
         dataStore.data.first().registrationsList
-            .firstOrNull { it.deviceName == deviceName }
-            ?.toDomain()
+            .filter { it.deviceName == deviceName }
+            .map(KeyRegistrationProto::toDomain)
 
     suspend fun add(registration: KeyRegistration) {
         dataStore.updateData { registry ->
-            when {
-                registry.registrationsList.any {
+            if (registry.registrationsList.any {
                     it.vaultName == registration.vaultName && it.safeName == registration.safeName
-                } -> throw DuplicateRegistrationException(RegistrationConflict.VAULT_AND_SAFE)
-                registry.registrationsList.any { it.deviceName == registration.deviceName } ->
-                    throw DuplicateRegistrationException(RegistrationConflict.DEVICE_NAME)
-                else -> registry.toBuilder()
-                    .addRegistrations(registration.toProto())
-                    .build()
+                }
+            ) {
+                throw DuplicateRegistrationException(RegistrationConflict.VAULT_AND_SAFE)
             }
+            registry.toBuilder()
+                .addRegistrations(registration.toProto())
+                .build()
         }
     }
 

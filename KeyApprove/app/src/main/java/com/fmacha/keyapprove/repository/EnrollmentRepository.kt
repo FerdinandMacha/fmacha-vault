@@ -61,10 +61,6 @@ class DefaultEnrollmentRepository internal constructor(
         if (keyRepository.findByVaultAndSafe(normalizedVault, normalizedSafe) != null) {
             throw DuplicateRegistrationException(RegistrationConflict.VAULT_AND_SAFE)
         }
-        if (keyRepository.findByDeviceName(normalizedDeviceName) != null) {
-            throw DuplicateRegistrationException(RegistrationConflict.DEVICE_NAME)
-        }
-
         val identity = X25519Identity.new()
         val secret = identity.encodeToString().toByteArray(Charsets.UTF_8)
         val publicKey = identity.recipient().encodeToString()

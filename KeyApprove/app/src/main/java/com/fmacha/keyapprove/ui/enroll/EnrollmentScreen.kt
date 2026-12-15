@@ -135,7 +135,7 @@ fun EnrollmentScreen(
     ) {
         Text("Authenticator Enrollment", style = MaterialTheme.typography.headlineMedium)
         HorizontalDivider()
-        Text("Add a key for a vault and safe. The device name identifies this key in approval requests.")
+        Text("Add a key for a vault and safe. The device name labels its slot in that safe and can be reused for another safe.")
 
         OutlinedTextField(
             value = vaultName,

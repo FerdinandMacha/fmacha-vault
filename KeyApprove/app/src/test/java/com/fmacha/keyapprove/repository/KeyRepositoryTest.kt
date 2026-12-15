@@ -35,15 +35,15 @@ class KeyRepositoryTest {
             val byApprovalIdentity = repository.findByDeviceName("phone-a")
 
             assertEquals(primary, byStorageIdentity)
-            assertEquals(byStorageIdentity, byApprovalIdentity)
-            assertEquals(primary.keyAlias, byApprovalIdentity?.keyAlias)
+            assertEquals(listOf(primary), byApprovalIdentity)
+            assertEquals(primary.keyAlias, byApprovalIdentity.single().keyAlias)
             assertNotEquals(primary.keyAlias, secondary.keyAlias)
             assertEquals(listOf(primary, secondary), repository.registrations.first())
         }
     }
 
     @Test
-    fun rejectsDuplicateVaultSafePairsAndDeviceNamesWithoutReplacingRecords() = runBlocking {
+    fun rejectsDuplicateVaultSafePairsWithoutReplacingRecords() = runBlocking {
         withRepository { repository ->
             val primary = registration("vault-a", "safe-a", "phone-a", "age-public-key-a")
             repository.addRegistration(primary)
@@ -51,11 +51,22 @@ class KeyRepositoryTest {
             assertDuplicate(RegistrationConflict.VAULT_AND_SAFE) {
                 repository.addRegistration(registration("vault-a", "safe-a", "phone-b", "other-key"))
             }
-            assertDuplicate(RegistrationConflict.DEVICE_NAME) {
-                repository.addRegistration(registration("vault-b", "safe-b", "phone-a", "other-key"))
-            }
-
             assertEquals(listOf(primary), repository.registrations.first())
+        }
+    }
+
+    @Test
+    fun sameDeviceNameCanIdentifyRegistrationsForDifferentSafes() = runBlocking {
+        withRepository { repository ->
+            val primary = registration("vault-a", "safe-a", "phone-a", "age-public-key-a")
+            val secondary = registration("vault-a", "safe-b", "phone-a", "age-public-key-b")
+
+            repository.addRegistration(primary)
+            repository.addRegistration(secondary)
+
+            assertEquals(listOf(primary, secondary), repository.findByDeviceName("phone-a"))
+            assertEquals(primary, repository.findByVaultAndSafe("vault-a", "safe-a"))
+            assertEquals(secondary, repository.findByVaultAndSafe("vault-a", "safe-b"))
         }
     }
 
@@ -70,7 +81,7 @@ class KeyRepositoryTest {
             repository.deleteRegistration("vault-b", "safe-b")
 
             assertNull(repository.findByVaultAndSafe("vault-b", "safe-b"))
-            assertEquals(primary, repository.findByDeviceName("phone-a"))
+            assertEquals(listOf(primary), repository.findByDeviceName("phone-a"))
             assertEquals("phone-a", repository.activeDeviceName.first())
         }
     }

@@ -23,7 +23,6 @@ internal fun registrationKeyAlias(vaultName: String, safeName: String): String {
 
 enum class RegistrationConflict {
     VAULT_AND_SAFE,
-    DEVICE_NAME,
 }
 
 class DuplicateRegistrationException(
@@ -31,6 +30,5 @@ class DuplicateRegistrationException(
 ) : IllegalArgumentException(
     when (conflict) {
         RegistrationConflict.VAULT_AND_SAFE -> "A key is already registered for this vault and safe."
-        RegistrationConflict.DEVICE_NAME -> "This device name is already in use."
     },
 )
