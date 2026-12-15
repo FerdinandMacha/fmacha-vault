@@ -21,13 +21,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -37,13 +36,14 @@ import com.fmacha.keyapprove.core.Refused
 import com.fmacha.keyapprove.core.ReplyMessage
 import com.fmacha.keyapprove.keys.KeyVaultException
 import com.fmacha.keyapprove.keys.PinGatedKeyVault
-import com.fmacha.keyapprove.pairing.PairingStore
+import com.fmacha.keyapprove.repository.PairingRepository
 import com.fmacha.keyapprove.pairing.scan.PairingQrScanner
 import com.fmacha.keyapprove.transport.NtfyTransport
 import java.io.IOException
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -63,10 +63,9 @@ fun ApprovalScreen(
     activity: FragmentActivity,
     vault: PinGatedKeyVault,
     device: String,
+    pairingRepository: PairingRepository,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val store = remember(context) { PairingStore(context.filesDir) }
     val scope = rememberCoroutineScope()
 
     var step by remember { mutableStateOf<Step>(Step.Entry) }
@@ -95,7 +94,8 @@ fun ApprovalScreen(
             step = Step.Looking
             try {
                 val selection = withContext(Dispatchers.IO) {
-                    Approval.prepareFromTopics(store.list(), typedSafe, typedFingerprint, device)
+                    val pairings = pairingRepository.pairings.first()
+                    Approval.prepareFromTopics(pairings, typedSafe, typedFingerprint, device)
                 }
                 alertsAccepted = false
                 now = System.currentTimeMillis() / 1000

@@ -26,8 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.fmacha.keyapprove.pairing.PairingConfig
-import com.fmacha.keyapprove.pairing.PairingParser
-import com.fmacha.keyapprove.pairing.PairingStore
+import com.fmacha.keyapprove.repository.PairingRepository
 import com.fmacha.keyapprove.core.Refused
 import com.fmacha.keyapprove.pairing.scan.PairingQrScanner
 import java.io.IOException
@@ -36,9 +35,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun PairingScreen(keyStoreStatus: String, modifier: Modifier = Modifier) {
+fun PairingScreen(
+    keyStoreStatus: String,
+    repository: PairingRepository,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
-    val store = remember(context) { PairingStore(context.filesDir) }
     val scope = rememberCoroutineScope()
     var pairings by remember { mutableStateOf<List<PairingConfig>>(emptyList()) }
     var isScanning by remember { mutableStateOf(false) }
@@ -48,9 +50,7 @@ fun PairingScreen(keyStoreStatus: String, modifier: Modifier = Modifier) {
     var error by remember { mutableStateOf<String?>(null) }
 
     suspend fun saveConfigText(text: String) {
-        val config = withContext(Dispatchers.IO) { PairingParser.parse(text) }
-        withContext(Dispatchers.IO) { store.add(config) }
-        pairings = withContext(Dispatchers.IO) { store.list() }
+        val config = repository.addConfigText(text)
         status = "Paired with ${config.hostLabel}."
         error = null
         isScanning = false
@@ -77,9 +77,12 @@ fun PairingScreen(keyStoreStatus: String, modifier: Modifier = Modifier) {
         if (uri != null) importConfig(uri)
     }
 
-    LaunchedEffect(store) {
+    LaunchedEffect(repository) {
         try {
-            pairings = withContext(Dispatchers.IO) { store.list() }
+            repository.pairings.collect { savedPairings ->
+                pairings = savedPairings
+                isLoadingPairings = false
+            }
         } catch (e: Refused) {
             error = "A saved pairing config is invalid: ${e.message}"
         } catch (_: IOException) {

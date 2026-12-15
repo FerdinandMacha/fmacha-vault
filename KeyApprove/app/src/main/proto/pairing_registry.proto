@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+option java_package = "com.fmacha.keyapprove.storage.proto";
+option java_multiple_files = true;
+
+message PairingRegistryProto {
+  repeated PairingConfigProto pairings = 1;
+}
+
+message PairingConfigProto {
+  string ntfy = 1;
+  string topic = 2;
+  string host_label = 3;
+}

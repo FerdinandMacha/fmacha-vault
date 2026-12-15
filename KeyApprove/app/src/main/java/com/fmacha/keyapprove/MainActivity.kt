@@ -24,6 +24,8 @@ import com.fmacha.keyapprove.core.Protocol
 import com.fmacha.keyapprove.keys.PinGatedKeyVault
 import com.fmacha.keyapprove.repository.DefaultEnrollmentRepository
 import com.fmacha.keyapprove.repository.EnrollmentRepository
+import com.fmacha.keyapprove.repository.DefaultPairingRepository
+import com.fmacha.keyapprove.repository.PairingRepository
 import com.fmacha.keyapprove.ui.ApprovalScreen
 import com.fmacha.keyapprove.ui.EnrollmentScreen
 import com.fmacha.keyapprove.ui.PairingScreen
@@ -40,6 +42,7 @@ class MainActivity : FragmentActivity() {
         val keyStoreStatus = probeX25519Keystore()
         val vault = PinGatedKeyVault(this)
         val enrollmentRepository: EnrollmentRepository = DefaultEnrollmentRepository(applicationContext)
+        val pairingRepository: PairingRepository = DefaultPairingRepository(applicationContext)
         setContent {
             var deviceName by remember { mutableStateOf<String?>(null) }
             LaunchedEffect(Unit) {
@@ -63,6 +66,7 @@ class MainActivity : FragmentActivity() {
                         HorizontalDivider()
                         PairingScreen(
                             keyStoreStatus = keyStoreStatus,
+                            repository = pairingRepository,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         HorizontalDivider()
@@ -70,6 +74,7 @@ class MainActivity : FragmentActivity() {
                             activity = this@MainActivity,
                             vault = vault,
                             device = deviceName ?: "(not enrolled)",
+                            pairingRepository = pairingRepository,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }

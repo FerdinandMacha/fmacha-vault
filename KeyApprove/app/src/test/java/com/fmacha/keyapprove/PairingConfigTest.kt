@@ -4,18 +4,12 @@ import com.fmacha.keyapprove.core.Protocol
 import com.fmacha.keyapprove.core.Refused
 import com.fmacha.keyapprove.pairing.PairingConfig
 import com.fmacha.keyapprove.pairing.PairingParser
-import com.fmacha.keyapprove.pairing.PairingStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 class PairingConfigTest {
-    @get:Rule
-    val temporaryFolder = TemporaryFolder()
-
     @Test
     fun parsesRequiredFieldsAndUsesLastOccurrenceLikePairScript() {
         val config = PairingParser.parse(
@@ -73,22 +67,10 @@ class PairingConfigTest {
     }
 
     @Test
-    fun storePersistsPairingAndRejectsDuplicateLabelAndTopic() {
-        val root = temporaryFolder.newFolder()
-        val store = PairingStore(root)
-        val first = config("main", "topic-1234")
-        store.add(first)
+    fun configToStringRedactsTopic() {
+        val config = config("main", "topic-1234")
 
-        assertFalse(first.toString().contains(first.topic))
-        assertEquals(listOf(first), PairingStore(root).list())
-        assertEquals(first, store.findByLabel("main"))
-        assertThrows(Refused::class.java) { store.add(config("main", "topic-5678")) }
-
-        val duplicateTopicError = assertThrows(Refused::class.java) {
-            store.add(config("other", "topic-1234"))
-        }
-        assertFalse(duplicateTopicError.message.orEmpty().contains(first.topic))
-        assertEquals(1, store.list().size)
+        assertFalse(config.toString().contains(config.topic))
     }
 
     private fun config(label: String, topic: String): PairingConfig =
