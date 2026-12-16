@@ -36,9 +36,9 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun PairingScreen(
-    keyStoreStatus: String,
     repository: PairingRepository,
     modifier: Modifier = Modifier,
+    isActive: Boolean = true,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -48,6 +48,10 @@ fun PairingScreen(
     var revealedTopics by remember { mutableStateOf<Set<String>>(emptySet()) }
     var status by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(isActive) {
+        if (!isActive) isScanning = false
+    }
 
     suspend fun saveConfigText(text: String) {
         val config = repository.addConfigText(text)
@@ -98,9 +102,6 @@ fun PairingScreen(
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Authenticator")
-        Text("Device key store: $keyStoreStatus")
-        HorizontalDivider()
         Text("Paired servers")
 
         when {

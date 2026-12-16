@@ -65,6 +65,7 @@ fun ApprovalScreen(
     device: String,
     pairingRepository: PairingRepository,
     modifier: Modifier = Modifier,
+    isActive: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
 
@@ -75,6 +76,10 @@ fun ApprovalScreen(
     var alertsAccepted by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
+
+    LaunchedEffect(isActive) {
+        if (!isActive) isScanning = false
+    }
 
     DisposableEffect(activity) {
         activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
