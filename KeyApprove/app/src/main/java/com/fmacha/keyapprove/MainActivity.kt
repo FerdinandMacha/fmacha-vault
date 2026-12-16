@@ -26,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.ViewModelProvider
 import com.fmacha.keyapprove.core.Protocol
 import com.fmacha.keyapprove.keys.KeyVaultException
 import com.fmacha.keyapprove.keys.PinGatedKeyVault
@@ -36,11 +37,12 @@ import com.fmacha.keyapprove.repository.EnrollmentRepository
 import com.fmacha.keyapprove.repository.PairingRepository
 import com.fmacha.keyapprove.ui.ApprovalScreen
 import com.fmacha.keyapprove.ui.EnrollmentScreen
+import com.fmacha.keyapprove.ui.EnrollmentViewModel
 import com.fmacha.keyapprove.ui.PairingScreen
 import com.fmacha.keyapprove.ui.theme.KeyApproveTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -54,6 +56,10 @@ class MainActivity : FragmentActivity() {
 
         val vault = PinGatedKeyVault(this)
         val enrollmentRepository: EnrollmentRepository = DefaultEnrollmentRepository(applicationContext)
+        val enrollmentViewModel = ViewModelProvider(
+            this,
+            EnrollmentViewModel.Factory(enrollmentRepository),
+        )[EnrollmentViewModel::class.java]
         val pairingRepository: PairingRepository = DefaultPairingRepository(applicationContext)
         setContent {
             var deviceName by remember { mutableStateOf<String?>(null) }
@@ -77,9 +83,10 @@ class MainActivity : FragmentActivity() {
                     keyStoreStatusError = exception.message ?: exception::class.simpleName
                 }
             }
-            LaunchedEffect(Unit) {
-                deviceName = enrollmentRepository.activeDeviceName.first()
-                    ?.takeIf { Protocol.isValidName("device", it) }
+            LaunchedEffect(enrollmentRepository) {
+                enrollmentRepository.activeDeviceName.collect { activeDeviceName ->
+                    deviceName = activeDeviceName?.takeIf { Protocol.isValidName("device", it) }
+                }
             }
             KeyApproveTheme {
                 val pagerState = rememberPagerState(pageCount = { destinations.size })
@@ -129,8 +136,7 @@ class MainActivity : FragmentActivity() {
                         when (page) {
                             0 -> EnrollmentScreen(
                                 activity = this@MainActivity,
-                                repository = enrollmentRepository,
-                                onDeviceNameChanged = { deviceName = it },
+                                viewModel = enrollmentViewModel,
                                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                             )
                             1 -> PairingScreen(

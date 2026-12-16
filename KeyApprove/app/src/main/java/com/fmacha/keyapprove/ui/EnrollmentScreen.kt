@@ -21,12 +21,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipboardManager
@@ -35,97 +31,20 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fmacha.keyapprove.core.Protocol
 import com.fmacha.keyapprove.keys.SecurityLevel
-import com.fmacha.keyapprove.repository.EnrollmentRepository
 import com.fmacha.keyapprove.repository.KeyRegistration
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 fun EnrollmentScreen(
     activity: FragmentActivity,
-    repository: EnrollmentRepository,
+    viewModel: EnrollmentViewModel,
     modifier: Modifier = Modifier,
-    onDeviceNameChanged: (String?) -> Unit = {},
 ) {
-    val scope = rememberCoroutineScope()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val prompt = remember(activity) { ActivityEnrollmentPrompt(activity) }
     val clipboardManager = LocalClipboardManager.current
-
-    var vaultName by remember { mutableStateOf("") }
-    var safeName by remember { mutableStateOf("") }
-    var deviceName by remember { mutableStateOf("") }
-    var registrations by remember { mutableStateOf<List<KeyRegistration>>(emptyList()) }
-    var isEnrolling by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var showSoftwareFallbackDialog by remember { mutableStateOf(false) }
-
-    LaunchedEffect(repository) {
-        try {
-            repository.registrations.collect { registrations = it }
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: Exception) {
-            error = exception.message ?: "Could not load registered keys."
-        }
-    }
-
-    val isSafeValid = Protocol.isValidName("safe", safeName)
-    val isDeviceNameValid = Protocol.isValidName("device", deviceName)
-    val canAddRegistration = vaultName.isNotBlank() && isSafeValid && isDeviceNameValid && !isEnrolling
-
-    fun addRegistration(acceptSoftwareFallback: Boolean = false) {
-        scope.launch {
-            error = null
-            isEnrolling = true
-            try {
-                if (!acceptSoftwareFallback) {
-                    val detectedLevel = withContext(Dispatchers.IO) {
-                        repository.probeSecurityLevel(vaultName, safeName)
-                    }
-                    if (detectedLevel == SecurityLevel.SOFTWARE) {
-                        showSoftwareFallbackDialog = true
-                        return@launch
-                    }
-                }
-
-                repository.addRegistration(
-                    activity = activity,
-                    vaultName = vaultName,
-                    safeName = safeName,
-                    deviceName = deviceName,
-                    acceptSoftwareFallback = acceptSoftwareFallback,
-                )
-                onDeviceNameChanged(repository.activeDeviceName.first())
-                vaultName = ""
-                safeName = ""
-                deviceName = ""
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                error = exception.message ?: "Could not add the key registration."
-            } finally {
-                isEnrolling = false
-            }
-        }
-    }
-
-    fun deleteRegistration(registration: KeyRegistration) {
-        scope.launch {
-            error = null
-            try {
-                repository.deleteRegistration(registration.vaultName, registration.safeName)
-                onDeviceNameChanged(repository.activeDeviceName.first())
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                error = exception.message ?: "Could not delete the key registration."
-            }
-        }
-    }
 
     Column(
         modifier = modifier
@@ -138,21 +57,21 @@ fun EnrollmentScreen(
         Text("Add a key for a vault and safe. The device name labels its slot in that safe and can be reused for another safe.")
 
         OutlinedTextField(
-            value = vaultName,
-            onValueChange = { vaultName = it },
+            value = state.vaultName,
+            onValueChange = viewModel::onVaultNameChanged,
             label = { Text("Vault Name") },
             singleLine = true,
-            isError = vaultName.isNotEmpty() && vaultName.isBlank(),
+            isError = state.isVaultNameInvalid,
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
-            value = safeName,
-            onValueChange = { safeName = it.lowercase() },
+            value = state.safeName,
+            onValueChange = viewModel::onSafeNameChanged,
             label = { Text("Safe Name") },
             singleLine = true,
-            isError = safeName.isNotEmpty() && !isSafeValid,
+            isError = state.isSafeNameInvalid,
             supportingText = {
-                if (safeName.isNotEmpty() && !isSafeValid) {
+                if (state.isSafeNameInvalid) {
                     Text("Use lowercase letters, digits, and hyphens; start with a letter or digit.")
                 }
             },
@@ -160,13 +79,13 @@ fun EnrollmentScreen(
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
-            value = deviceName,
-            onValueChange = { deviceName = it.lowercase() },
+            value = state.deviceName,
+            onValueChange = viewModel::onDeviceNameChanged,
             label = { Text("Device Name") },
             singleLine = true,
-            isError = deviceName.isNotEmpty() && !isDeviceNameValid,
+            isError = state.isDeviceNameInvalid,
             supportingText = {
-                if (deviceName.isNotEmpty() && !isDeviceNameValid) {
+                if (state.isDeviceNameInvalid) {
                     Text("Use lowercase letters, digits, and hyphens; start with a letter or digit.")
                 }
             },
@@ -175,11 +94,11 @@ fun EnrollmentScreen(
         )
 
         Button(
-            onClick = { addRegistration() },
-            enabled = canAddRegistration,
+            onClick = { viewModel.onAddRegistration(prompt) },
+            enabled = state.canAddRegistration,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            if (isEnrolling) {
+            if (state.isAddingRegistration) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(24.dp),
                     color = MaterialTheme.colorScheme.onPrimary,
@@ -191,26 +110,27 @@ fun EnrollmentScreen(
 
         HorizontalDivider()
         Text("Registered Keys", style = MaterialTheme.typography.titleLarge)
-        if (registrations.isEmpty()) {
-            Text("No keys registered yet.")
-        } else {
-            registrations.forEach { registration ->
+        when {
+            state.isLoadingRegistrations -> Text("Loading registered keys…")
+            state.registrations.isEmpty() -> Text("No keys registered yet.")
+            else -> state.registrations.forEach { registration ->
                 RegistrationCard(
                     registration = registration,
                     clipboardManager = clipboardManager,
-                    onDelete = { deleteRegistration(registration) },
+                    isDeleting = registration.keyAlias in state.deletingRegistrationKeys,
+                    onDelete = { viewModel.onDeleteRegistration(registration) },
                 )
             }
         }
 
-        error?.let {
+        state.error?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
     }
 
-    if (showSoftwareFallbackDialog) {
+    if (state.showSoftwareFallbackDialog) {
         AlertDialog(
-            onDismissRequest = { showSoftwareFallbackDialog = false },
+            onDismissRequest = viewModel::onSoftwareFallbackDismissed,
             title = { Text("Use a software-backed key?") },
             text = {
                 Text(
@@ -220,17 +140,12 @@ fun EnrollmentScreen(
                 )
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        showSoftwareFallbackDialog = false
-                        addRegistration(acceptSoftwareFallback = true)
-                    },
-                ) {
+                TextButton(onClick = { viewModel.onSoftwareFallbackConfirmed(prompt) }) {
                     Text("Use Software Key")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showSoftwareFallbackDialog = false }) {
+                TextButton(onClick = viewModel::onSoftwareFallbackDismissed) {
                     Text("Cancel")
                 }
             },
@@ -242,6 +157,7 @@ fun EnrollmentScreen(
 private fun RegistrationCard(
     registration: KeyRegistration,
     clipboardManager: ClipboardManager,
+    isDeleting: Boolean,
     onDelete: () -> Unit,
 ) {
     val softwareBacked = registration.securityLevel == SecurityLevel.SOFTWARE
@@ -278,9 +194,10 @@ private fun RegistrationCard(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(
                     onClick = onDelete,
+                    enabled = !isDeleting,
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) {
-                    Text("Delete")
+                    Text(if (isDeleting) "Deleting…" else "Delete")
                 }
             }
         }

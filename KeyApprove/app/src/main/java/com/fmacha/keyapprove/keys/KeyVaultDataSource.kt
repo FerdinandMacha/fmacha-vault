@@ -1,19 +1,17 @@
 package com.fmacha.keyapprove.keys
 
-import androidx.fragment.app.FragmentActivity
 import com.fmacha.keyapprove.repository.registrationKeyAlias
-import kotlinx.coroutines.suspendCancellableCoroutine
 
 interface KeyVaultDataSource {
     fun probeSecurityLevel(vaultName: String, safeName: String): SecurityLevel
 
     suspend fun enroll(
-        activity: FragmentActivity,
         vaultName: String,
         safeName: String,
         secret: ByteArray,
         publicKey: String,
         acceptSoftwareFallback: Boolean,
+        prompt: EnrollmentPrompt,
     ): SecurityLevel
 
     fun reset(vaultName: String, safeName: String)
@@ -26,29 +24,18 @@ class AndroidKeyVaultDataSource(context: android.content.Context) : KeyVaultData
         vaultFor(vaultName, safeName).probeSecurityLevel()
 
     override suspend fun enroll(
-        activity: FragmentActivity,
         vaultName: String,
         safeName: String,
         secret: ByteArray,
         publicKey: String,
         acceptSoftwareFallback: Boolean,
-    ): SecurityLevel {
-        val vault = vaultFor(vaultName, safeName)
-        return suspendCancellableCoroutine { continuation ->
-            vault.enroll(
-                activity = activity,
-                secret = secret,
-                publicKey = publicKey,
-                acceptSoftwareFallback = acceptSoftwareFallback,
-            ) { result ->
-                if (continuation.isActive) {
-                    continuation.resumeWith(result)
-                } else if (result.isSuccess) {
-                    vault.reset()
-                }
-            }
-        }
-    }
+        prompt: EnrollmentPrompt,
+    ): SecurityLevel = prompt.enroll(
+        vault = vaultFor(vaultName, safeName),
+        secret = secret,
+        publicKey = publicKey,
+        acceptSoftwareFallback = acceptSoftwareFallback,
+    )
 
     override fun reset(vaultName: String, safeName: String) {
         vaultFor(vaultName, safeName).reset()

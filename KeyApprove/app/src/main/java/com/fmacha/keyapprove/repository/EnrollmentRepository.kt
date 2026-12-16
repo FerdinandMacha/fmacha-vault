@@ -1,7 +1,7 @@
 package com.fmacha.keyapprove.repository
 
-import androidx.fragment.app.FragmentActivity
 import com.fmacha.keyapprove.core.Protocol
+import com.fmacha.keyapprove.keys.EnrollmentPrompt
 import com.fmacha.keyapprove.keys.KeyVaultDataSource
 import com.fmacha.keyapprove.keys.SecurityLevel
 import kage.crypto.x25519.X25519Identity
@@ -18,11 +18,8 @@ interface EnrollmentRepository {
     fun probeSecurityLevel(vaultName: String, safeName: String): SecurityLevel
 
     suspend fun addRegistration(
-        activity: FragmentActivity,
-        vaultName: String,
-        safeName: String,
-        deviceName: String,
-        acceptSoftwareFallback: Boolean,
+        request: EnrollmentRequest,
+        prompt: EnrollmentPrompt,
     ): KeyRegistration
 
     suspend fun deleteRegistration(vaultName: String, safeName: String)
@@ -48,14 +45,11 @@ class DefaultEnrollmentRepository internal constructor(
     }
 
     override suspend fun addRegistration(
-        activity: FragmentActivity,
-        vaultName: String,
-        safeName: String,
-        deviceName: String,
-        acceptSoftwareFallback: Boolean,
+        request: EnrollmentRequest,
+        prompt: EnrollmentPrompt,
     ): KeyRegistration = registrationMutex.withLock {
-        val (normalizedVault, normalizedSafe) = validateVaultAndSafe(vaultName, safeName)
-        val normalizedDeviceName = deviceName.trim().lowercase()
+        val (normalizedVault, normalizedSafe) = validateVaultAndSafe(request.vaultName, request.safeName)
+        val normalizedDeviceName = request.deviceName.trim().lowercase()
         Protocol.checkName("device", normalizedDeviceName, "Device name")
 
         if (keyRepository.findByVaultAndSafe(normalizedVault, normalizedSafe) != null) {
@@ -66,12 +60,12 @@ class DefaultEnrollmentRepository internal constructor(
         val publicKey = identity.recipient().encodeToString()
         val securityLevel = try {
             keyVaultDataSource.enroll(
-                activity = activity,
                 vaultName = normalizedVault,
                 safeName = normalizedSafe,
                 secret = secret,
                 publicKey = publicKey,
-                acceptSoftwareFallback = acceptSoftwareFallback,
+                acceptSoftwareFallback = request.acceptSoftwareFallback,
+                prompt = prompt,
             )
         } finally {
             secret.fill(0)
