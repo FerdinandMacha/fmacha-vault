@@ -35,10 +35,12 @@ import com.fmacha.keyapprove.repository.DefaultEnrollmentRepository
 import com.fmacha.keyapprove.repository.DefaultPairingRepository
 import com.fmacha.keyapprove.repository.EnrollmentRepository
 import com.fmacha.keyapprove.repository.PairingRepository
+import com.fmacha.keyapprove.pairing.AndroidPairingConfigReader
 import com.fmacha.keyapprove.ui.ApprovalScreen
 import com.fmacha.keyapprove.ui.EnrollmentScreen
 import com.fmacha.keyapprove.ui.EnrollmentViewModel
 import com.fmacha.keyapprove.ui.PairingScreen
+import com.fmacha.keyapprove.ui.PairingViewModel
 import com.fmacha.keyapprove.ui.theme.KeyApproveTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +63,13 @@ class MainActivity : FragmentActivity() {
             EnrollmentViewModel.Factory(enrollmentRepository),
         )[EnrollmentViewModel::class.java]
         val pairingRepository: PairingRepository = DefaultPairingRepository(applicationContext)
+        val pairingViewModel = ViewModelProvider(
+            this,
+            PairingViewModel.Factory(
+                pairingRepository,
+                AndroidPairingConfigReader(applicationContext),
+            ),
+        )[PairingViewModel::class.java]
         setContent {
             var deviceName by remember { mutableStateOf<String?>(null) }
             var keyStoreStatus by remember { mutableStateOf("Checking…") }
@@ -140,7 +149,7 @@ class MainActivity : FragmentActivity() {
                                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                             )
                             1 -> PairingScreen(
-                                repository = pairingRepository,
+                                viewModel = pairingViewModel,
                                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                                 isActive = pagerState.currentPage == 1,
                             )
