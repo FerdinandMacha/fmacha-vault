@@ -91,7 +91,10 @@ class MainActivity : FragmentActivity() {
             val keyStoreStatusError =
                 (mainUiState.keyStoreStatus as? KeyStoreStatus.Unavailable)?.message
             KeyApproveTheme {
-                val pagerState = rememberPagerState(pageCount = { destinations.size })
+                val pagerState = rememberPagerState(
+                    initialPage = 2,
+                    pageCount = { destinations.size },
+                )
                 val coroutineScope = rememberCoroutineScope()
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
@@ -136,7 +139,7 @@ class MainActivity : FragmentActivity() {
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier.fillMaxSize().padding(innerPadding),
-                        beyondViewportPageCount = destinations.size - 1,
+                        beyondViewportPageCount = 0,
                     ) { page ->
                         when (page) {
                             0 -> EnrollmentScreen(
