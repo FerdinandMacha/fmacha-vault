@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
+import com.fmacha.keyapprove.core.DefaultApprovalWorkflow
 import com.fmacha.keyapprove.core.Protocol
 import com.fmacha.keyapprove.keys.KeyVaultException
 import com.fmacha.keyapprove.keys.PinGatedKeyVault
@@ -37,6 +38,7 @@ import com.fmacha.keyapprove.repository.EnrollmentRepository
 import com.fmacha.keyapprove.repository.PairingRepository
 import com.fmacha.keyapprove.pairing.AndroidPairingConfigReader
 import com.fmacha.keyapprove.ui.ApprovalScreen
+import com.fmacha.keyapprove.ui.ApprovalViewModel
 import com.fmacha.keyapprove.ui.EnrollmentScreen
 import com.fmacha.keyapprove.ui.EnrollmentViewModel
 import com.fmacha.keyapprove.ui.PairingScreen
@@ -63,6 +65,10 @@ class MainActivity : FragmentActivity() {
             EnrollmentViewModel.Factory(enrollmentRepository),
         )[EnrollmentViewModel::class.java]
         val pairingRepository: PairingRepository = DefaultPairingRepository(applicationContext)
+        val approvalViewModel = ViewModelProvider(
+            this,
+            ApprovalViewModel.Factory(pairingRepository, DefaultApprovalWorkflow()),
+        )[ApprovalViewModel::class.java]
         val pairingViewModel = ViewModelProvider(
             this,
             PairingViewModel.Factory(
@@ -157,7 +163,7 @@ class MainActivity : FragmentActivity() {
                                 activity = this@MainActivity,
                                 vault = vault,
                                 device = deviceName ?: "(not enrolled)",
-                                pairingRepository = pairingRepository,
+                                viewModel = approvalViewModel,
                                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                                 isActive = pagerState.currentPage == 2,
                             )
