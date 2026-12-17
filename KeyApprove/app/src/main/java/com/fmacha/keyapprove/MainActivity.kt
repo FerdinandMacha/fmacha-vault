@@ -5,7 +5,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -18,18 +17,13 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fmacha.keyapprove.core.DefaultApprovalWorkflow
-import com.fmacha.keyapprove.core.Protocol
-import com.fmacha.keyapprove.keys.KeyVaultException
 import com.fmacha.keyapprove.keys.PinGatedKeyVault
 import com.fmacha.keyapprove.keys.SecurityLevel
 import com.fmacha.keyapprove.repository.DefaultEnrollmentRepository
@@ -44,11 +38,7 @@ import com.fmacha.keyapprove.ui.EnrollmentViewModel
 import com.fmacha.keyapprove.ui.PairingScreen
 import com.fmacha.keyapprove.ui.PairingViewModel
 import com.fmacha.keyapprove.ui.theme.KeyApproveTheme
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private val destinations = listOf("Register", "Pair", "Approve")
 
@@ -58,8 +48,12 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val vault = PinGatedKeyVault(this)
+        val vault = PinGatedKeyVault(applicationContext)
         val enrollmentRepository: EnrollmentRepository = DefaultEnrollmentRepository(applicationContext)
+        val mainViewModel = ViewModelProvider(
+            this,
+            MainViewModel.Factory(enrollmentRepository) { vault.probeSecurityLevel() },
+        )[MainViewModel::class.java]
         val enrollmentViewModel = ViewModelProvider(
             this,
             EnrollmentViewModel.Factory(enrollmentRepository),
@@ -77,32 +71,19 @@ class MainActivity : FragmentActivity() {
             ),
         )[PairingViewModel::class.java]
         setContent {
-            var deviceName by remember { mutableStateOf<String?>(null) }
-            var keyStoreStatus by remember { mutableStateOf("Checking…") }
-            var keyStoreStatusError by remember { mutableStateOf<String?>(null) }
-            LaunchedEffect(vault) {
-                try {
-                    keyStoreStatus = withContext(Dispatchers.IO) {
-                        when (vault.probeSecurityLevel()) {
-                            SecurityLevel.STRONGBOX -> "StrongBox available"
-                            SecurityLevel.TRUSTED_ENVIRONMENT -> "TEE available"
-                            SecurityLevel.SOFTWARE -> "Software only"
-                        }
-                    }
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (_: KeyVaultException.NoScreenLock) {
-                    keyStoreStatus = "Screen lock not set"
-                } catch (exception: Exception) {
-                    keyStoreStatus = "Unavailable"
-                    keyStoreStatusError = exception.message ?: exception::class.simpleName
+            val mainUiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+            val keyStoreStatus = when (val status = mainUiState.keyStoreStatus) {
+                KeyStoreStatus.Checking -> "Checking…"
+                KeyStoreStatus.ScreenLockRequired -> "Screen lock not set"
+                is KeyStoreStatus.Available -> when (status.level) {
+                    SecurityLevel.STRONGBOX -> "StrongBox available"
+                    SecurityLevel.TRUSTED_ENVIRONMENT -> "TEE available"
+                    SecurityLevel.SOFTWARE -> "Software only"
                 }
+                is KeyStoreStatus.Unavailable -> "Unavailable"
             }
-            LaunchedEffect(enrollmentRepository) {
-                enrollmentRepository.activeDeviceName.collect { activeDeviceName ->
-                    deviceName = activeDeviceName?.takeIf { Protocol.isValidName("device", it) }
-                }
-            }
+            val keyStoreStatusError =
+                (mainUiState.keyStoreStatus as? KeyStoreStatus.Unavailable)?.message
             KeyApproveTheme {
                 val pagerState = rememberPagerState(pageCount = { destinations.size })
                 val coroutineScope = rememberCoroutineScope()
@@ -122,6 +103,9 @@ class MainActivity : FragmentActivity() {
                                         style = MaterialTheme.typography.bodySmall,
                                     )
                                     keyStoreStatusError?.let {
+                                        Text(it, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    mainUiState.activeDeviceError?.let {
                                         Text(it, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
@@ -162,7 +146,7 @@ class MainActivity : FragmentActivity() {
                             2 -> ApprovalScreen(
                                 activity = this@MainActivity,
                                 vault = vault,
-                                device = deviceName ?: "(not enrolled)",
+                                device = mainUiState.activeDeviceName ?: "(not enrolled)",
                                 viewModel = approvalViewModel,
                                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                                 isActive = pagerState.currentPage == 2,
