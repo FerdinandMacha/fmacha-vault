@@ -3,6 +3,7 @@ package com.fmacha.keyapprove
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import com.fmacha.keyapprove.keys.KeyVaultException
+import com.fmacha.keyapprove.keys.PinGatedKeyVault
 import com.fmacha.keyapprove.keys.SecurityLevel
 import com.fmacha.keyapprove.repository.EnrollmentRepository
 import com.fmacha.keyapprove.repository.EnrollmentRequest
@@ -33,7 +34,9 @@ class MainViewModelTest {
     fun observesAndValidatesActiveDeviceName() = runTest(mainDispatcherRule.dispatcher) {
         val repository = FakeEnrollmentRepository()
         val viewModelStore = ViewModelStore()
-        val viewModel = viewModelStore.viewModel(repository) { SecurityLevel.TRUSTED_ENVIRONMENT }
+        val viewModel = viewModelStore.viewModel(repository) {
+            throw IllegalStateException("Test vault initialization failure")
+        }
 
         try {
             repository.activeDeviceName.value = "phone-one"
@@ -48,19 +51,20 @@ class MainViewModelTest {
     }
 
     @Test
-    fun probesKeyStoreOffMainAndPublishesAvailableLevel() = runTest(mainDispatcherRule.dispatcher) {
+    fun createsKeyVaultOffMainAndPublishesInitializationFailure() = runTest(mainDispatcherRule.dispatcher) {
         val repository = FakeEnrollmentRepository()
-        var probeThread: String? = null
+        var creationThread: String? = null
         val viewModelStore = ViewModelStore()
         val viewModel = viewModelStore.viewModel(repository) {
-            probeThread = Thread.currentThread().name
-            SecurityLevel.STRONGBOX
+            creationThread = Thread.currentThread().name
+            throw IllegalStateException("Keystore unavailable")
         }
 
         try {
             val status = viewModel.uiState.first { it.keyStoreStatus !is KeyStoreStatus.Checking }
-            assertEquals(KeyStoreStatus.Available(SecurityLevel.STRONGBOX), status.keyStoreStatus)
-            assertTrue(probeThread != Thread.currentThread().name)
+            assertEquals(KeyStoreStatus.Unavailable("Keystore unavailable"), status.keyStoreStatus)
+            assertTrue(creationThread != Thread.currentThread().name)
+            assertNull(viewModel.keyVault.value)
         } finally {
             viewModelStore.clear()
         }
@@ -98,8 +102,9 @@ class MainViewModelTest {
 
     private fun ViewModelStore.viewModel(
         repository: EnrollmentRepository,
-        probe: () -> SecurityLevel,
-    ): MainViewModel = ViewModelProvider(this, MainViewModel.Factory(repository, probe))[MainViewModel::class.java]
+        createVault: () -> PinGatedKeyVault,
+    ): MainViewModel =
+        ViewModelProvider(this, MainViewModel.Factory(repository, createVault))[MainViewModel::class.java]
 
     private class FakeEnrollmentRepository : EnrollmentRepository {
         override val registrations = MutableStateFlow<List<KeyRegistration>>(emptyList())

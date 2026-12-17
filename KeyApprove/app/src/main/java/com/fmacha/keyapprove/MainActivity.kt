@@ -3,6 +3,7 @@ package com.fmacha.keyapprove
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -10,6 +11,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -17,9 +19,12 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,17 +53,17 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val vault = PinGatedKeyVault(applicationContext)
-        val enrollmentRepository: EnrollmentRepository = DefaultEnrollmentRepository(applicationContext)
+        val appContext = applicationContext
+        val enrollmentRepository: EnrollmentRepository = DefaultEnrollmentRepository(appContext)
         val mainViewModel = ViewModelProvider(
             this,
-            MainViewModel.Factory(enrollmentRepository) { vault.probeSecurityLevel() },
+            MainViewModel.Factory(enrollmentRepository) { PinGatedKeyVault(appContext) },
         )[MainViewModel::class.java]
         val enrollmentViewModel = ViewModelProvider(
             this,
             EnrollmentViewModel.Factory(enrollmentRepository),
         )[EnrollmentViewModel::class.java]
-        val pairingRepository: PairingRepository = DefaultPairingRepository(applicationContext)
+        val pairingRepository: PairingRepository = DefaultPairingRepository(appContext)
         val approvalViewModel = ViewModelProvider(
             this,
             ApprovalViewModel.Factory(pairingRepository, DefaultApprovalWorkflow()),
@@ -67,11 +72,12 @@ class MainActivity : FragmentActivity() {
             this,
             PairingViewModel.Factory(
                 pairingRepository,
-                AndroidPairingConfigReader(applicationContext),
+                AndroidPairingConfigReader(appContext),
             ),
         )[PairingViewModel::class.java]
         setContent {
             val mainUiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+            val vault by mainViewModel.keyVault.collectAsStateWithLifecycle()
             val keyStoreStatus = when (val status = mainUiState.keyStoreStatus) {
                 KeyStoreStatus.Checking -> "Checking…"
                 KeyStoreStatus.ScreenLockRequired -> "Screen lock not set"
@@ -143,14 +149,24 @@ class MainActivity : FragmentActivity() {
                                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                                 isActive = pagerState.currentPage == 1,
                             )
-                            2 -> ApprovalScreen(
-                                activity = this@MainActivity,
-                                vault = vault,
-                                device = mainUiState.activeDeviceName ?: "(not enrolled)",
-                                viewModel = approvalViewModel,
-                                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                                isActive = pagerState.currentPage == 2,
-                            )
+                            2 -> {
+                                val readyVault = vault
+                                if (readyVault == null) {
+                                    KeyVaultInitializationContent(
+                                        status = mainUiState.keyStoreStatus,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else {
+                                    ApprovalScreen(
+                                        activity = this@MainActivity,
+                                        vault = readyVault,
+                                        device = mainUiState.activeDeviceName ?: "(not enrolled)",
+                                        viewModel = approvalViewModel,
+                                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                                        isActive = pagerState.currentPage == 2,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -158,4 +174,26 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+}
+
+@Composable
+private fun KeyVaultInitializationContent(
+    status: KeyStoreStatus,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    ) {
+        when (status) {
+            KeyStoreStatus.Checking -> {
+                CircularProgressIndicator()
+                Text("Loading secure storage…")
+            }
+            KeyStoreStatus.ScreenLockRequired -> Text("Set a screen lock to use secure storage.")
+            is KeyStoreStatus.Available -> Text("Secure storage is not ready yet.")
+            is KeyStoreStatus.Unavailable -> Text(status.message ?: "Secure storage is unavailable.")
+        }
+    }
 }

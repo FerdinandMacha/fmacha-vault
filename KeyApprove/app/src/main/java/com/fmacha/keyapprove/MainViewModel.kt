@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.fmacha.keyapprove.keys.KeyVaultException
+import com.fmacha.keyapprove.keys.PinGatedKeyVault
 import com.fmacha.keyapprove.keys.SecurityLevel
 import com.fmacha.keyapprove.core.Protocol
 import com.fmacha.keyapprove.repository.EnrollmentRepository
@@ -32,14 +33,16 @@ sealed interface KeyStoreStatus {
 
 class MainViewModel(
     private val enrollmentRepository: EnrollmentRepository,
-    private val probeSecurityLevel: () -> SecurityLevel,
+    private val createKeyVault: () -> PinGatedKeyVault,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+    private val _keyVault = MutableStateFlow<PinGatedKeyVault?>(null)
+    val keyVault: StateFlow<PinGatedKeyVault?> = _keyVault.asStateFlow()
 
     init {
         observeActiveDevice()
-        checkKeyStoreCapability()
+        initializeKeyVault()
     }
 
     private fun observeActiveDevice() {
@@ -65,33 +68,52 @@ class MainViewModel(
         }
     }
 
-    private fun checkKeyStoreCapability() {
+    private fun initializeKeyVault() {
         viewModelScope.launch {
-            val status = try {
-                KeyStoreStatus.Available(
-                    withContext(Dispatchers.IO) { probeSecurityLevel() },
-                )
+            val initialization = try {
+                withContext(Dispatchers.IO) {
+                    val vault = createKeyVault()
+                    val status = try {
+                        KeyStoreStatus.Available(vault.probeSecurityLevel())
+                    } catch (exception: CancellationException) {
+                        throw exception
+                    } catch (_: KeyVaultException.NoScreenLock) {
+                        KeyStoreStatus.ScreenLockRequired
+                    } catch (exception: Exception) {
+                        KeyStoreStatus.Unavailable(exception.message ?: exception::class.simpleName)
+                    }
+                    KeyVaultInitialization(vault, status)
+                }
             } catch (exception: CancellationException) {
                 throw exception
             } catch (_: KeyVaultException.NoScreenLock) {
-                KeyStoreStatus.ScreenLockRequired
+                KeyVaultInitialization(null, KeyStoreStatus.ScreenLockRequired)
             } catch (exception: Exception) {
-                KeyStoreStatus.Unavailable(exception.message ?: exception::class.simpleName)
+                KeyVaultInitialization(
+                    null,
+                    KeyStoreStatus.Unavailable(exception.message ?: exception::class.simpleName),
+                )
             }
-            _uiState.update { it.copy(keyStoreStatus = status) }
+            _keyVault.value = initialization.vault
+            _uiState.update { it.copy(keyStoreStatus = initialization.status) }
         }
     }
 
     class Factory(
         private val enrollmentRepository: EnrollmentRepository,
-        private val probeSecurityLevel: () -> SecurityLevel,
+        private val createKeyVault: () -> PinGatedKeyVault,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (!modelClass.isAssignableFrom(MainViewModel::class.java)) {
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
             }
             @Suppress("UNCHECKED_CAST")
-            return MainViewModel(enrollmentRepository, probeSecurityLevel) as T
+            return MainViewModel(enrollmentRepository, createKeyVault) as T
         }
     }
 }
+
+private data class KeyVaultInitialization(
+    val vault: PinGatedKeyVault?,
+    val status: KeyStoreStatus,
+)
