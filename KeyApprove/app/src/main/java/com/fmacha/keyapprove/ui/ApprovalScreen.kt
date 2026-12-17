@@ -147,6 +147,15 @@ fun ApprovalScreen(
                 Text("Approved. Reply sent for '${current.safe}' on '${current.server}'.")
                 Button(onClick = viewModel::onNewRequest) { Text("New request") }
             }
+
+            is ApprovalStep.Denied -> {
+                Text("Request denied")
+                Text(
+                    "No reply was sent for '${current.safe}' on '${current.server}'. " +
+                        "The request remains pending until it expires.",
+                )
+                Button(onClick = viewModel::onNewRequest) { Text("New request") }
+            }
         }
 
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

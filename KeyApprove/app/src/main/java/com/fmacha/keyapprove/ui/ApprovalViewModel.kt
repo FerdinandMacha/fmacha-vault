@@ -30,6 +30,7 @@ sealed interface ApprovalStep {
     data class Ready(val review: ApprovalReview) : ApprovalStep
     data object Releasing : ApprovalStep
     data class Done(val safe: String, val server: String) : ApprovalStep
+    data class Denied(val safe: String, val server: String) : ApprovalStep
 }
 
 data class ApprovalReview(
@@ -179,10 +180,15 @@ class ApprovalViewModel(
     }
 
     fun onDeny() {
+        val review = (_uiState.value.step as? ApprovalStep.Ready)?.review ?: return
         currentSelection = null
         stopCountdown()
         _uiState.update {
-            it.copy(step = ApprovalStep.Entry, alertsAccepted = false, isScanning = false)
+            it.copy(
+                step = ApprovalStep.Denied(safe = review.safe, server = review.server),
+                alertsAccepted = false,
+                isScanning = false,
+            )
         }
     }
 

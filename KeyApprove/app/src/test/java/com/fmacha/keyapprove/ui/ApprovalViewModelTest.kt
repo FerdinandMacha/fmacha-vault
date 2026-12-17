@@ -68,6 +68,28 @@ class ApprovalViewModelTest {
     }
 
     @Test
+    fun denialKeepsOutcomeUntilUserStartsANewRequest() = runTest(mainDispatcherRule.dispatcher) {
+        val workflow = FakeApprovalWorkflow(selection(alerts = emptyList()))
+        val viewModelStore = ViewModelStore()
+        val viewModel = viewModelStore.viewModel(workflow)
+
+        try {
+            findReview(viewModel, workflow)
+            viewModel.onDeny()
+
+            val denied = viewModel.uiState.value
+            assertEquals(ApprovalStep.Denied("prod-vault", "vault-host"), denied.step)
+            assertFalse(denied.canFindRequest)
+            assertNull(workflow.publishedReply)
+
+            viewModel.onNewRequest()
+            assertEquals(ApprovalStep.Entry, viewModel.uiState.value.step)
+        } finally {
+            viewModelStore.clear()
+        }
+    }
+
+    @Test
     fun successfulApprovalKeepsOutcomeUntilUserStartsANewRequest() = runTest(mainDispatcherRule.dispatcher) {
         val workflow = FakeApprovalWorkflow(selection(alerts = listOf("check the request")))
         val viewModelStore = ViewModelStore()
