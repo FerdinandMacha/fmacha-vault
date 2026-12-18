@@ -61,7 +61,11 @@ class DefaultEnrollmentRepository internal constructor(
             secret.fill(0)
         }
 
-        val sharedKey = SharedKey(publicKey = publicKey, securityLevel = securityLevel)
+        val sharedKey = SharedKey(
+            publicKey = publicKey,
+            securityLevel = securityLevel,
+            deviceName = request.deviceName,
+        )
         try {
             withContext(NonCancellable) {
                 keyRepository.save(sharedKey)

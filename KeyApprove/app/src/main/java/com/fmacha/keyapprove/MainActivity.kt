@@ -1,5 +1,6 @@
 package com.fmacha.keyapprove
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -38,6 +39,7 @@ import com.fmacha.keyapprove.ui.ApprovalViewModel
 import com.fmacha.keyapprove.ui.EnrollmentScreen
 import com.fmacha.keyapprove.ui.EnrollmentUiState
 import com.fmacha.keyapprove.ui.EnrollmentViewModel
+import com.fmacha.keyapprove.ui.defaultDeviceNameFromModel
 import com.fmacha.keyapprove.ui.PairingScreen
 import com.fmacha.keyapprove.ui.PairingUiState
 import com.fmacha.keyapprove.ui.PairingViewModel
@@ -57,7 +59,10 @@ class MainActivity : FragmentActivity() {
         )[MainViewModel::class.java]
         val enrollmentViewModel = ViewModelProvider(
             this,
-            EnrollmentViewModel.Factory(enrollmentRepository),
+            EnrollmentViewModel.Factory(
+                repository = enrollmentRepository,
+                defaultDeviceName = defaultDeviceNameFromModel(Build.MODEL),
+            ),
         )[EnrollmentViewModel::class.java]
         val pairingRepository: PairingRepository = DefaultPairingRepository(appContext)
         val approvalViewModel = ViewModelProvider(

@@ -24,7 +24,11 @@ class SharedKeyRepositoryTest {
     @Test
     fun persistsOneSharedKeyAndCanClearIt() = runBlocking {
         withRepository { repository ->
-            val sharedKey = SharedKey("age-public-key", SecurityLevel.TRUSTED_ENVIRONMENT)
+            val sharedKey = SharedKey(
+                publicKey = "age-public-key",
+                securityLevel = SecurityLevel.TRUSTED_ENVIRONMENT,
+                deviceName = "pixel-9-pro",
+            )
 
             repository.save(sharedKey)
             assertEquals(sharedKey, repository.sharedKey.first())

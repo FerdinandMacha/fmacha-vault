@@ -45,11 +45,13 @@ class SharedKeyStore internal constructor(
 private fun SharedKeyProto.toDomain() = SharedKey(
     publicKey = publicKey,
     securityLevel = securityLevel.toDomain(),
+    deviceName = deviceName,
 )
 
 private fun SharedKey.toProto() = SharedKeyProto.newBuilder()
     .setPublicKey(publicKey)
     .setSecurityLevel(securityLevel.toProto())
+    .setDeviceName(deviceName)
     .build()
 
 private fun SecurityLevel.toProto(): KeySecurityLevelProto = when (this) {

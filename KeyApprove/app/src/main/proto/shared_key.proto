@@ -10,6 +10,7 @@ message SharedKeyRegistryProto {
 message SharedKeyProto {
   string public_key = 1;
   KeySecurityLevelProto security_level = 2;
+  string device_name = 3;
 }
 
 enum KeySecurityLevelProto {

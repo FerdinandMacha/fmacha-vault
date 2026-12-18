@@ -49,10 +49,12 @@ class EnrollmentViewModelTest {
         val viewModel = viewModelStore.viewModel(repository)
 
         try {
-            viewModel.uiState.first { !it.isLoadingSharedKey }
+            viewModel.uiState.first { !it.isLoadingSharedKey && !it.isProbingSecurityLevel }
+            assertFalse(viewModel.uiState.value.canEnroll)
+            viewModel.onDeviceNameChanged("pixel-9-pro")
             assertTrue(viewModel.uiState.value.canEnroll)
             viewModel.onEnrollSharedKey(prompt)
-            assertEquals(EnrollmentRequest(), repository.enrollRequests.receive())
+            assertEquals(EnrollmentRequest(deviceName = "pixel-9-pro"), repository.enrollRequests.receive())
             assertSame(prompt, repository.lastPrompt)
             assertTrue(viewModel.uiState.value.isEnrolling)
 
@@ -75,7 +77,8 @@ class EnrollmentViewModelTest {
         val viewModel = viewModelStore.viewModel(repository)
 
         try {
-            viewModel.uiState.first { !it.isLoadingSharedKey }
+            viewModel.uiState.first { !it.isLoadingSharedKey && !it.isProbingSecurityLevel }
+            viewModel.onDeviceNameChanged("pixel-9-pro")
             viewModel.onEnrollSharedKey(prompt)
             viewModel.uiState.first { it.showSoftwareFallbackDialog }
             assertTrue(repository.enrollRequests.tryReceive().isFailure)
@@ -98,7 +101,8 @@ class EnrollmentViewModelTest {
         val viewModel = viewModelStore.viewModel(repository)
 
         try {
-            viewModel.uiState.first { !it.isLoadingSharedKey }
+            viewModel.uiState.first { !it.isLoadingSharedKey && !it.isProbingSecurityLevel }
+            viewModel.onDeviceNameChanged("pixel-9-pro")
             viewModel.onEnrollSharedKey(prompt)
             viewModel.uiState.first { it.showSoftwareFallbackDialog }
             viewModel.onSoftwareFallbackDismissed()
@@ -133,6 +137,50 @@ class EnrollmentViewModelTest {
         }
     }
 
+    @Test
+    fun sanitizesAndValidatesDeviceName() = runTest(mainDispatcherRule.dispatcher) {
+        val repository = FakeEnrollmentRepository()
+        val viewModelStore = ViewModelStore()
+        val viewModel = viewModelStore.viewModel(repository)
+
+        try {
+            viewModel.uiState.first { !it.isLoadingSharedKey && !it.isProbingSecurityLevel }
+            viewModel.onDeviceNameChanged("Pixel_9 Pro!")
+            assertEquals("pixel9pro", viewModel.uiState.value.deviceName)
+            assertTrue(viewModel.uiState.value.isDeviceNameValid)
+            assertTrue(viewModel.uiState.value.canEnroll)
+
+            viewModel.onDeviceNameChanged("-invalid")
+            assertEquals("-invalid", viewModel.uiState.value.deviceName)
+            assertFalse(viewModel.uiState.value.isDeviceNameValid)
+            assertFalse(viewModel.uiState.value.canEnroll)
+            assertTrue(viewModel.uiState.value.deviceNameError != null)
+        } finally {
+            viewModelStore.clear()
+        }
+    }
+
+    @Test
+    fun derivesAndPreFillsDefaultDeviceNameFromModel() = runTest(mainDispatcherRule.dispatcher) {
+        assertEquals("sdk-gphone64-x86-64", defaultDeviceNameFromModel("sdk_gphone64 x86_64"))
+        assertEquals("android-device", defaultDeviceNameFromModel("!!!"))
+
+        val repository = FakeEnrollmentRepository()
+        val viewModelStore = ViewModelStore()
+        val viewModel = ViewModelProvider(
+            viewModelStore,
+            EnrollmentViewModel.Factory(repository, defaultDeviceNameFromModel("Pixel 8 Pro")),
+        )[EnrollmentViewModel::class.java]
+
+        try {
+            val state = viewModel.uiState.first { !it.isLoadingSharedKey && !it.isProbingSecurityLevel }
+            assertEquals("pixel-8-pro", state.deviceName)
+            assertTrue(state.canEnroll)
+        } finally {
+            viewModelStore.clear()
+        }
+    }
+
     private fun ViewModelStore.viewModel(repository: EnrollmentRepository): EnrollmentViewModel =
         ViewModelProvider(this, EnrollmentViewModel.Factory(repository))[EnrollmentViewModel::class.java]
 
@@ -159,7 +207,7 @@ class EnrollmentViewModelTest {
             enrollRequests.send(request)
             enrollGate.await()
             enrollFailure?.let { throw it }
-            return SharedKey("public-key", securityLevel).also { sharedKey.value = it }
+            return SharedKey("public-key", securityLevel, request.deviceName).also { sharedKey.value = it }
         }
 
         override suspend fun deleteSharedKey() {
