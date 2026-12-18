@@ -148,6 +148,7 @@ class MainActivity : FragmentActivity() {
                                 AppPages.ENROLLMENT -> EnrollmentScreen(
                                     activity = this@MainActivity,
                                     viewModel = enrollmentViewModel,
+                                    pairedVaultNames = pairingState.pairings.map { it.hostLabel },
                                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                                 )
                             }
