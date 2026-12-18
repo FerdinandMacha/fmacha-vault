@@ -10,6 +10,10 @@ interface PairingRepository {
     val pairings: Flow<List<PairingConfig>>
 
     suspend fun addConfigText(text: String): PairingConfig
+
+    suspend fun updateDeviceName(hostLabel: String, deviceName: String)
+
+    suspend fun deletePairing(hostLabel: String)
 }
 
 class DefaultPairingRepository internal constructor(
@@ -23,5 +27,13 @@ class DefaultPairingRepository internal constructor(
         val config = PairingParser.parse(text)
         store.add(config)
         return config
+    }
+
+    override suspend fun updateDeviceName(hostLabel: String, deviceName: String) {
+        store.updateDeviceName(hostLabel, deviceName)
+    }
+
+    override suspend fun deletePairing(hostLabel: String) {
+        store.delete(hostLabel)
     }
 }

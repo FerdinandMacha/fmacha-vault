@@ -35,7 +35,6 @@ import com.fmacha.keyapprove.pairing.scan.PairingQrScanner
 fun ApprovalScreen(
     activity: FragmentActivity,
     vault: PinGatedKeyVault,
-    device: String,
     viewModel: ApprovalViewModel,
     modifier: Modifier = Modifier,
     isActive: Boolean = true,
@@ -59,14 +58,13 @@ fun ApprovalScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Approve unlock")
-        Text("Device: $device")
         HorizontalDivider()
 
         when (val current = state.step) {
             ApprovalStep.Entry -> {
                 if (state.isScanning) {
                     PairingQrScanner(
-                        onScannedText = { viewModel.onQrScanned(it, device) },
+                        onScannedText = viewModel::onQrScanned,
                         onFailure = viewModel::onScanFailure,
                         onCancel = viewModel::onScanCancelled,
                         modifier = Modifier.fillMaxWidth(),
@@ -100,7 +98,7 @@ fun ApprovalScreen(
                     }
                     Button(
                         enabled = state.canFindRequest,
-                        onClick = { viewModel.onFindRequest(device) },
+                        onClick = viewModel::onFindRequest,
                     ) {
                         Text("Find request")
                     }

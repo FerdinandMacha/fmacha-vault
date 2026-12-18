@@ -6,8 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.fmacha.keyapprove.keys.KeyVaultException
 import com.fmacha.keyapprove.keys.PinGatedKeyVault
 import com.fmacha.keyapprove.keys.SecurityLevel
-import com.fmacha.keyapprove.core.Protocol
-import com.fmacha.keyapprove.repository.EnrollmentRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,8 +17,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class MainUiState(
-    val activeDeviceName: String? = null,
-    val activeDeviceError: String? = null,
     val keyStoreStatus: KeyStoreStatus = KeyStoreStatus.Checking,
 )
 
@@ -32,7 +28,6 @@ sealed interface KeyStoreStatus {
 }
 
 class MainViewModel(
-    private val enrollmentRepository: EnrollmentRepository,
     private val createKeyVault: () -> PinGatedKeyVault,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(MainUiState())
@@ -41,31 +36,7 @@ class MainViewModel(
     val keyVault: StateFlow<PinGatedKeyVault?> = _keyVault.asStateFlow()
 
     init {
-        observeActiveDevice()
         initializeKeyVault()
-    }
-
-    private fun observeActiveDevice() {
-        viewModelScope.launch {
-            try {
-                enrollmentRepository.activeDeviceName.collect { activeDeviceName ->
-                    _uiState.update {
-                        it.copy(
-                            activeDeviceName = activeDeviceName?.takeIf {
-                                Protocol.isValidName("device", it)
-                            },
-                            activeDeviceError = null,
-                        )
-                    }
-                }
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                _uiState.update {
-                    it.copy(activeDeviceError = exception.message ?: "Could not read the active device.")
-                }
-            }
-        }
     }
 
     private fun initializeKeyVault() {
@@ -100,7 +71,6 @@ class MainViewModel(
     }
 
     class Factory(
-        private val enrollmentRepository: EnrollmentRepository,
         private val createKeyVault: () -> PinGatedKeyVault,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -108,7 +78,7 @@ class MainViewModel(
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
             }
             @Suppress("UNCHECKED_CAST")
-            return MainViewModel(enrollmentRepository, createKeyVault) as T
+            return MainViewModel(createKeyVault) as T
         }
     }
 }

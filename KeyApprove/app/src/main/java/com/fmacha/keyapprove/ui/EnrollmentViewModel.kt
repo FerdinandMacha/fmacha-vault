@@ -3,12 +3,11 @@ package com.fmacha.keyapprove.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.fmacha.keyapprove.core.Protocol
 import com.fmacha.keyapprove.keys.EnrollmentPrompt
 import com.fmacha.keyapprove.keys.SecurityLevel
 import com.fmacha.keyapprove.repository.EnrollmentRepository
 import com.fmacha.keyapprove.repository.EnrollmentRequest
-import com.fmacha.keyapprove.repository.KeyRegistration
+import com.fmacha.keyapprove.repository.SharedKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,30 +18,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class EnrollmentUiState(
-    val vaultName: String = "",
-    val safeName: String = "",
-    val deviceName: String = "",
-    val registrations: List<KeyRegistration> = emptyList(),
-    val isLoadingRegistrations: Boolean = true,
-    val isAddingRegistration: Boolean = false,
-    val deletingRegistrationKeys: Set<String> = emptySet(),
+    val sharedKey: SharedKey? = null,
+    val isLoadingSharedKey: Boolean = true,
+    val isEnrolling: Boolean = false,
+    val isDeleting: Boolean = false,
     val showSoftwareFallbackDialog: Boolean = false,
     val error: String? = null,
 ) {
-    val isVaultNameInvalid: Boolean
-        get() = vaultName.isNotEmpty() && vaultName.isBlank()
-
-    val isSafeNameInvalid: Boolean
-        get() = safeName.isNotEmpty() && !Protocol.isValidName("safe", safeName)
-
-    val isDeviceNameInvalid: Boolean
-        get() = deviceName.isNotEmpty() && !Protocol.isValidName("device", deviceName)
-
-    val canAddRegistration: Boolean
-        get() = vaultName.isNotBlank() &&
-            Protocol.isValidName("safe", safeName) &&
-            Protocol.isValidName("device", deviceName) &&
-            !isAddingRegistration
+    val canEnroll: Boolean
+        get() = sharedKey == null && !isEnrolling && !isLoadingSharedKey
 }
 
 class EnrollmentViewModel(
@@ -56,9 +40,9 @@ class EnrollmentViewModel(
     init {
         viewModelScope.launch {
             try {
-                repository.registrations.collect { registrations ->
+                repository.sharedKey.collect { sharedKey ->
                     _uiState.update {
-                        it.copy(registrations = registrations, isLoadingRegistrations = false)
+                        it.copy(sharedKey = sharedKey, isLoadingSharedKey = false)
                     }
                 }
             } catch (exception: CancellationException) {
@@ -66,50 +50,24 @@ class EnrollmentViewModel(
             } catch (exception: Exception) {
                 _uiState.update {
                     it.copy(
-                        isLoadingRegistrations = false,
-                        error = exception.message ?: "Could not load registered keys.",
+                        isLoadingSharedKey = false,
+                        error = exception.message ?: "Could not load the shared key.",
                     )
                 }
             }
         }
     }
 
-    fun onVaultNameChanged(value: String) {
-        _uiState.update { it.copy(vaultName = value) }
-    }
-
-    fun onSafeNameChanged(value: String) {
-        _uiState.update { it.copy(safeName = value.lowercase()) }
-    }
-
-    fun onDeviceNameChanged(value: String) {
-        _uiState.update { it.copy(deviceName = value.lowercase()) }
-    }
-
-    fun onAddRegistration(prompt: EnrollmentPrompt) {
-        val state = _uiState.value
-        if (!state.canAddRegistration) return
-
-        submitRegistration(
-            EnrollmentRequest(
-                vaultName = state.vaultName,
-                safeName = state.safeName,
-                deviceName = state.deviceName,
-            ),
-            prompt,
-            probeSecurityLevel = true,
-        )
+    fun onEnrollSharedKey(prompt: EnrollmentPrompt) {
+        if (!_uiState.value.canEnroll) return
+        submitEnrollment(EnrollmentRequest(), prompt, probeSecurityLevel = true)
     }
 
     fun onSoftwareFallbackConfirmed(prompt: EnrollmentPrompt) {
         val request = pendingSoftwareFallbackRequest ?: return
         pendingSoftwareFallbackRequest = null
         _uiState.update { it.copy(showSoftwareFallbackDialog = false) }
-        submitRegistration(
-            request.copy(acceptSoftwareFallback = true),
-            prompt,
-            probeSecurityLevel = false,
-        )
+        submitEnrollment(request.copy(acceptSoftwareFallback = true), prompt, probeSecurityLevel = false)
     }
 
     fun onSoftwareFallbackDismissed() {
@@ -117,46 +75,35 @@ class EnrollmentViewModel(
         _uiState.update { it.copy(showSoftwareFallbackDialog = false) }
     }
 
-    fun onDeleteRegistration(registration: KeyRegistration) {
-        val key = registration.keyAlias
-        if (key in _uiState.value.deletingRegistrationKeys) return
-
+    fun onDeleteSharedKey() {
+        if (_uiState.value.isDeleting) return
         viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    error = null,
-                    deletingRegistrationKeys = it.deletingRegistrationKeys + key,
-                )
-            }
+            _uiState.update { it.copy(error = null, isDeleting = true) }
             try {
-                repository.deleteRegistration(registration.vaultName, registration.safeName)
+                repository.deleteSharedKey()
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                _uiState.update {
-                    it.copy(error = exception.message ?: "Could not delete the key registration.")
-                }
+                _uiState.update { it.copy(error = exception.message ?: "Could not delete the shared key.") }
             } finally {
-                _uiState.update {
-                    it.copy(deletingRegistrationKeys = it.deletingRegistrationKeys - key)
-                }
+                _uiState.update { it.copy(isDeleting = false) }
             }
         }
     }
 
-    private fun submitRegistration(
+    private fun submitEnrollment(
         request: EnrollmentRequest,
         prompt: EnrollmentPrompt,
         probeSecurityLevel: Boolean,
     ) {
-        if (_uiState.value.isAddingRegistration) return
+        if (_uiState.value.isEnrolling || _uiState.value.sharedKey != null) return
 
         viewModelScope.launch {
-            _uiState.update { it.copy(error = null, isAddingRegistration = true) }
+            _uiState.update { it.copy(error = null, isEnrolling = true) }
             try {
                 if (probeSecurityLevel) {
                     val detectedLevel = withContext(Dispatchers.IO) {
-                        repository.probeSecurityLevel(request.vaultName, request.safeName)
+                        repository.probeSecurityLevel()
                     }
                     if (detectedLevel == SecurityLevel.SOFTWARE) {
                         pendingSoftwareFallbackRequest = request
@@ -165,18 +112,15 @@ class EnrollmentViewModel(
                     }
                 }
 
-                repository.addRegistration(request, prompt)
-                _uiState.update {
-                    it.copy(vaultName = "", safeName = "", deviceName = "")
-                }
+                repository.enrollSharedKey(request, prompt)
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
                 _uiState.update {
-                    it.copy(error = exception.message ?: "Could not add the key registration.")
+                    it.copy(error = exception.message ?: "Could not enroll the shared key.")
                 }
             } finally {
-                _uiState.update { it.copy(isAddingRegistration = false) }
+                _uiState.update { it.copy(isEnrolling = false) }
             }
         }
     }

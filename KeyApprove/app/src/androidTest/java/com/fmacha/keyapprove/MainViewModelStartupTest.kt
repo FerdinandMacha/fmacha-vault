@@ -27,7 +27,6 @@ class MainViewModelStartupTest {
     fun initializesWithDeviceKeystoreAndReportsElapsedTime() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val appContext = instrumentation.targetContext.applicationContext
-        val repository = DefaultEnrollmentRepository(appContext)
         val owner = object : ViewModelStoreOwner {
             override val viewModelStore = ViewModelStore()
         }
@@ -40,7 +39,7 @@ class MainViewModelStartupTest {
             mainThreadName.set(Thread.currentThread().name)
             viewModel = ViewModelProvider(
                 owner,
-                MainViewModel.Factory(repository) {
+                MainViewModel.Factory {
                     creationThreadName.set(Thread.currentThread().name)
                     PinGatedKeyVault(appContext)
                 },

@@ -116,12 +116,10 @@ object Approval {
         pairings: List<PairingConfig>,
         typedSafe: String,
         typedFingerprint: String,
-        device: String,
         nowSeconds: Long = System.currentTimeMillis() / 1000,
         topicFor: (PairingConfig) -> MessageTopic = { NtfyTransport(it.ntfy, it.topic) },
     ): Selection {
         if (pairings.isEmpty()) throw Refused("no paired server: pair this phone with a vault first")
-        Protocol.checkName("device", device, "device name")
         Protocol.checkName("safe", typedSafe, "safe name")
         val typed = Protocol.normalizeFingerprint(typedFingerprint)
         if (!Protocol.isValidTypedFingerprint(typed)) {
@@ -156,7 +154,13 @@ object Approval {
             )
         }
         val (_, message, pairing) = match
-        return Selection(prepare(message, setOf(pairing.hostLabel), typedSafe, typedFingerprint, device, nowSeconds), pairing)
+        val deviceName = pairing.deviceName
+            ?: throw Refused("no device name is configured for server '${pairing.hostLabel}'")
+        Protocol.checkName("device", deviceName, "device name")
+        return Selection(
+            prepare(message, setOf(pairing.hostLabel), typedSafe, typedFingerprint, deviceName, nowSeconds),
+            pairing,
+        )
     }
 
     /** Publishes the reply, tagged with the request id. Blocks on the network. */

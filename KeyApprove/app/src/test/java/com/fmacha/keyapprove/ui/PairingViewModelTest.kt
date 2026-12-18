@@ -48,6 +48,25 @@ class PairingViewModelTest {
     }
 
     @Test
+    fun savesDeviceNameOnItsPairing() = runTest(mainDispatcherRule.dispatcher) {
+        val saved = pairingConfig()
+        val repository = FakePairingRepository().apply { pairings.value = listOf(saved) }
+        val viewModelStore = ViewModelStore()
+        val viewModel = viewModelStore.viewModel(repository)
+
+        try {
+            viewModel.uiState.first { !it.isLoadingPairings }
+            viewModel.onDeviceNameChanged(saved.hostLabel, "Phone-One")
+            viewModel.onSaveDeviceName(saved.hostLabel)
+
+            val state = viewModel.uiState.first { it.pairings.single().deviceName == "phone-one" }
+            assertEquals("phone-one", state.pairings.single().deviceName)
+        } finally {
+            viewModelStore.clear()
+        }
+    }
+
+    @Test
     fun scannedConfigIsSavedAndPublishesSuccessStatus() = runTest(mainDispatcherRule.dispatcher) {
         val repository = FakePairingRepository()
         val viewModelStore = ViewModelStore()
@@ -175,6 +194,16 @@ class PairingViewModelTest {
                 topic = "topic-123456",
                 hostLabel = "relay",
             )
+        }
+
+        override suspend fun updateDeviceName(hostLabel: String, deviceName: String) {
+            pairings.value = pairings.value.map { pairing ->
+                if (pairing.hostLabel == hostLabel) pairing.copy(deviceName = deviceName) else pairing
+            }
+        }
+
+        override suspend fun deletePairing(hostLabel: String) {
+            pairings.value = pairings.value.filterNot { it.hostLabel == hostLabel }
         }
     }
 }

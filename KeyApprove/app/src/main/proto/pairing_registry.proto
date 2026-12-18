@@ -11,4 +11,5 @@ message PairingConfigProto {
   string ntfy = 1;
   string topic = 2;
   string host_label = 3;
+  string device_name = 4;
 }

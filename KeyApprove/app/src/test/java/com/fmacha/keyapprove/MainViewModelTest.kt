@@ -5,9 +5,6 @@ import androidx.lifecycle.ViewModelStore
 import com.fmacha.keyapprove.keys.KeyVaultException
 import com.fmacha.keyapprove.keys.PinGatedKeyVault
 import com.fmacha.keyapprove.keys.SecurityLevel
-import com.fmacha.keyapprove.repository.EnrollmentRepository
-import com.fmacha.keyapprove.repository.EnrollmentRequest
-import com.fmacha.keyapprove.repository.KeyRegistration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,31 +28,10 @@ class MainViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun observesAndValidatesActiveDeviceName() = runTest(mainDispatcherRule.dispatcher) {
-        val repository = FakeEnrollmentRepository()
-        val viewModelStore = ViewModelStore()
-        val viewModel = viewModelStore.viewModel(repository) {
-            throw IllegalStateException("Test vault initialization failure")
-        }
-
-        try {
-            repository.activeDeviceName.value = "phone-one"
-            assertEquals("phone-one", viewModel.uiState.first { it.activeDeviceName != null }.activeDeviceName)
-
-            repository.activeDeviceName.value = "Invalid Name"
-            val state = viewModel.uiState.first { it.activeDeviceName == null }
-            assertNull(state.activeDeviceError)
-        } finally {
-            viewModelStore.clear()
-        }
-    }
-
-    @Test
     fun createsKeyVaultOffMainAndPublishesInitializationFailure() = runTest(mainDispatcherRule.dispatcher) {
-        val repository = FakeEnrollmentRepository()
         var creationThread: String? = null
         val viewModelStore = ViewModelStore()
-        val viewModel = viewModelStore.viewModel(repository) {
+        val viewModel = viewModelStore.viewModel {
             creationThread = Thread.currentThread().name
             throw IllegalStateException("Keystore unavailable")
         }
@@ -72,9 +48,8 @@ class MainViewModelTest {
 
     @Test
     fun reportsMissingScreenLockSeparatelyFromOtherKeyStoreFailures() = runTest(mainDispatcherRule.dispatcher) {
-        val repository = FakeEnrollmentRepository()
         val screenLockStore = ViewModelStore()
-        val screenLockViewModel = screenLockStore.viewModel(repository) {
+        val screenLockViewModel = screenLockStore.viewModel {
             throw KeyVaultException.NoScreenLock()
         }
         try {
@@ -87,7 +62,7 @@ class MainViewModelTest {
         }
 
         val unavailableStore = ViewModelStore()
-        val unavailableViewModel = unavailableStore.viewModel(repository) {
+        val unavailableViewModel = unavailableStore.viewModel {
             throw IllegalStateException("Keystore unavailable")
         }
         try {
@@ -101,27 +76,9 @@ class MainViewModelTest {
     }
 
     private fun ViewModelStore.viewModel(
-        repository: EnrollmentRepository,
         createVault: () -> PinGatedKeyVault,
     ): MainViewModel =
-        ViewModelProvider(this, MainViewModel.Factory(repository, createVault))[MainViewModel::class.java]
-
-    private class FakeEnrollmentRepository : EnrollmentRepository {
-        override val registrations = MutableStateFlow<List<KeyRegistration>>(emptyList())
-        override val activeDeviceName = MutableStateFlow<String?>(null)
-
-        override fun probeSecurityLevel(vaultName: String, safeName: String): SecurityLevel =
-            error("Not used by MainViewModel.")
-
-        override suspend fun addRegistration(
-            request: EnrollmentRequest,
-            prompt: com.fmacha.keyapprove.keys.EnrollmentPrompt,
-        ): KeyRegistration = error("Not used by MainViewModel.")
-
-        override suspend fun deleteRegistration(vaultName: String, safeName: String) {
-            error("Not used by MainViewModel.")
-        }
-    }
+        ViewModelProvider(this, MainViewModel.Factory(createVault))[MainViewModel::class.java]
 
     class MainDispatcherRule(
         val dispatcher: TestDispatcher = StandardTestDispatcher(),

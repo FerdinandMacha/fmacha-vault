@@ -40,7 +40,7 @@ class ApprovalViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun lookupShowsReviewAndCarriesCurrentDeviceAndTypedValues() = runTest(mainDispatcherRule.dispatcher) {
+    fun lookupShowsReviewAndCarriesTypedValues() = runTest(mainDispatcherRule.dispatcher) {
         val workflow = FakeApprovalWorkflow(selection(alerts = listOf("verify the fingerprint")))
         val viewModelStore = ViewModelStore()
         val viewModel = viewModelStore.viewModel(workflow)
@@ -48,12 +48,11 @@ class ApprovalViewModelTest {
         try {
             viewModel.onSafeChanged("prod-vault")
             viewModel.onFingerprintChanged("aabbccddeeff0011")
-            viewModel.onFindRequest("phone-one")
+            viewModel.onFindRequest()
 
             val lookup = workflow.lookups.receive()
             assertEquals("prod-vault", lookup.safe)
             assertEquals("aabbccddeeff0011", lookup.fingerprint)
-            assertEquals("phone-one", lookup.device)
 
             val state = viewModel.uiState.first { it.step is ApprovalStep.Ready }
             val review = (state.step as ApprovalStep.Ready).review
@@ -159,7 +158,7 @@ class ApprovalViewModelTest {
         try {
             viewModel.onSafeChanged("prod-vault")
             viewModel.onFingerprintChanged("aabbccddeeff0011")
-            viewModel.onFindRequest("phone-one")
+            viewModel.onFindRequest()
 
             val state = viewModel.uiState.first { it.error != null }
             assertEquals(ApprovalStep.Entry, state.step)
@@ -195,7 +194,7 @@ class ApprovalViewModelTest {
     private suspend fun findReview(viewModel: ApprovalViewModel, workflow: FakeApprovalWorkflow) {
         viewModel.onSafeChanged("prod-vault")
         viewModel.onFingerprintChanged("aabbccddeeff0011")
-        viewModel.onFindRequest("phone-one")
+        viewModel.onFindRequest()
         workflow.lookups.receive()
         viewModel.uiState.first { it.step is ApprovalStep.Ready }
     }
@@ -211,9 +210,14 @@ class ApprovalViewModelTest {
         )
 
         override suspend fun addConfigText(text: String): PairingConfig = error("Not used by Approval.")
+
+        override suspend fun updateDeviceName(hostLabel: String, deviceName: String) =
+            error("Not used by Approval.")
+
+        override suspend fun deletePairing(hostLabel: String) = error("Not used by Approval.")
     }
 
-    private data class LookupCall(val safe: String, val fingerprint: String, val device: String)
+    private data class LookupCall(val safe: String, val fingerprint: String)
 
     private class FakeApprovalWorkflow(
         private val selection: Approval.Selection,
@@ -226,9 +230,8 @@ class ApprovalViewModelTest {
             pairings: List<PairingConfig>,
             typedSafe: String,
             typedFingerprint: String,
-            device: String,
         ): Approval.Selection {
-            lookups.trySend(LookupCall(typedSafe, typedFingerprint, device))
+            lookups.trySend(LookupCall(typedSafe, typedFingerprint))
             findFailure?.let { throw it }
             return selection
         }
@@ -281,7 +284,7 @@ class ApprovalViewModelTest {
                 slot = byteArrayOf(1, 2, 3),
                 alerts = alerts,
             )
-            val pairing = PairingConfig("https://ntfy.example", "topic-123456", "vault-host")
+            val pairing = PairingConfig("https://ntfy.example", "topic-123456", "vault-host", "phone-one")
             return Approval.Selection(prepared, pairing)
         }
     }

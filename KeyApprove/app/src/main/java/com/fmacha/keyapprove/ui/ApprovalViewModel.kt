@@ -98,7 +98,7 @@ class ApprovalViewModel(
         }
     }
 
-    fun onQrScanned(text: String, device: String) {
+    fun onQrScanned(text: String) {
         if (!_uiState.value.isScanning) return
         val values = parseUnlockQr(text)
         if (values == null) {
@@ -108,16 +108,16 @@ class ApprovalViewModel(
             return
         }
         _uiState.update { it.copy(safe = values.first, fingerprint = values.second) }
-        findRequest(values.first.trim(), values.second, device)
+        findRequest(values.first.trim(), values.second)
     }
 
-    fun onFindRequest(device: String) {
+    fun onFindRequest() {
         val state = _uiState.value
         if (!state.canFindRequest) return
-        findRequest(state.safe.trim(), state.fingerprint, device)
+        findRequest(state.safe.trim(), state.fingerprint)
     }
 
-    private fun findRequest(typedSafe: String, typedFingerprint: String, device: String) {
+    private fun findRequest(typedSafe: String, typedFingerprint: String) {
         stopCountdown()
         currentSelection = null
         _uiState.update {
@@ -132,7 +132,7 @@ class ApprovalViewModel(
             try {
                 val selection = withContext(Dispatchers.IO) {
                     val pairings = pairingRepository.pairings.first()
-                    approvalWorkflow.findSelection(pairings, typedSafe, typedFingerprint, device)
+                    approvalWorkflow.findSelection(pairings, typedSafe, typedFingerprint)
                 }
                 currentSelection = selection
                 val prepared = selection.prepared

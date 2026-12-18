@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,6 +60,28 @@ fun PairingScreen(
                     Text("Server: ${config.hostLabel}")
                     Text("NTFY: ${config.ntfy}")
                     Text("TOPIC: ${if (topicIsVisible) config.topic else "•••••••• (hidden)"}")
+                    OutlinedTextField(
+                        value = state.deviceNameDrafts[config.hostLabel] ?: config.deviceName.orEmpty(),
+                        onValueChange = { viewModel.onDeviceNameChanged(config.hostLabel, it) },
+                        label = { Text("Device name for this vault") },
+                        singleLine = true,
+                        enabled = config.hostLabel !in state.updatingPairings,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(
+                            onClick = { viewModel.onSaveDeviceName(config.hostLabel) },
+                            enabled = config.hostLabel !in state.updatingPairings,
+                        ) {
+                            Text("Save device name")
+                        }
+                        TextButton(
+                            onClick = { viewModel.onDeletePairing(config.hostLabel) },
+                            enabled = config.hostLabel !in state.updatingPairings,
+                        ) {
+                            Text("Remove pairing")
+                        }
+                    }
                     TextButton(
                         onClick = {
                             revealedTopics = if (topicIsVisible) {

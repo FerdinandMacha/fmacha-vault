@@ -20,9 +20,11 @@ import kotlinx.coroutines.withContext
 
 data class PairingUiState(
     val pairings: List<PairingConfig> = emptyList(),
+    val deviceNameDrafts: Map<String, String> = emptyMap(),
     val isLoadingPairings: Boolean = true,
     val isScanning: Boolean = false,
     val isImporting: Boolean = false,
+    val updatingPairings: Set<String> = emptySet(),
     val status: String? = null,
     val error: String? = null,
 )
@@ -77,6 +79,49 @@ class PairingViewModel(
         _uiState.update { it.copy(isScanning = false) }
     }
 
+    fun onDeviceNameChanged(hostLabel: String, deviceName: String) {
+        _uiState.update {
+            it.copy(deviceNameDrafts = it.deviceNameDrafts + (hostLabel to deviceName.lowercase()))
+        }
+    }
+
+    fun onSaveDeviceName(hostLabel: String) {
+        val deviceName = _uiState.value.deviceNameDrafts[hostLabel]
+            ?: _uiState.value.pairings.firstOrNull { it.hostLabel == hostLabel }?.deviceName.orEmpty()
+        updatePairing(hostLabel) { repository.updateDeviceName(hostLabel, deviceName) }
+    }
+
+    fun onDeletePairing(hostLabel: String) {
+        updatePairing(hostLabel) { repository.deletePairing(hostLabel) }
+    }
+
+    private fun updatePairing(hostLabel: String, operation: suspend () -> Unit) {
+        if (hostLabel in _uiState.value.updatingPairings) return
+        _uiState.update {
+            it.copy(
+                error = null,
+                status = null,
+                updatingPairings = it.updatingPairings + hostLabel,
+            )
+        }
+        viewModelScope.launch {
+            try {
+                operation()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.update { it.copy(error = exception.message ?: "Could not update the pairing.") }
+            } finally {
+                _uiState.update {
+                    it.copy(
+                        updatingPairings = it.updatingPairings - hostLabel,
+                        deviceNameDrafts = it.deviceNameDrafts - hostLabel,
+                    )
+                }
+            }
+        }
+    }
+
     fun onScanCancelled() {
         _uiState.update { it.copy(isScanning = false) }
     }
@@ -116,6 +161,7 @@ class PairingViewModel(
         _uiState.update {
             it.copy(error = null, status = null, isScanning = false, isImporting = true)
         }
+
         viewModelScope.launch {
             try {
                 val config = repository.addConfigText(readConfigText())

@@ -57,7 +57,7 @@ class TopicApprovalTest {
 
     private val fx = ApprovalFixtures
     private val beforeExpiry = fx.EXP - 1_000
-    private val home = PairingConfig("https://ntfy.sh", "topic-home-1234", fx.SERVER)
+    private val home = PairingConfig("https://ntfy.sh", "topic-home-1234", fx.SERVER, fx.DEVICE_NAME)
     private val elsewhere = PairingConfig("https://ntfy.sh", "topic-else-5678", "elsewhere")
 
     private fun event(message: String) = NtfyEvent("e1", message, emptyList())
@@ -70,7 +70,6 @@ class TopicApprovalTest {
         pairings = topics.keys.toList(),
         typedSafe = typedSafe,
         typedFingerprint = typedFingerprint,
-        device = fx.DEVICE_NAME,
         nowSeconds = beforeExpiry,
         topicFor = { topics.getValue(it) },
     )
@@ -89,6 +88,7 @@ class TopicApprovalTest {
         val selection = select(topics)
         assertEquals(home, selection.pairing)
         assertEquals(fx.FINGERPRINT_SHOWN, selection.prepared.fingerprint)
+        assertEquals(fx.DEVICE_NAME, selection.prepared.device)
     }
 
     @Test
@@ -125,6 +125,15 @@ class TopicApprovalTest {
     @Test
     fun refusesWithoutAnyPairing() {
         assertTrue(refusal { select(emptyMap()) }.contains("no paired server"))
+    }
+
+    @Test
+    fun refusesWhenTheMatchedPairingHasNoDeviceName() {
+        val pairing = home.copy(deviceName = null)
+        assertTrue(
+            refusal { select(mapOf(pairing to FakeTopic(listOf(event(fx.MESSAGE))))) }
+                .contains("no device name"),
+        )
     }
 
     @Test
@@ -190,7 +199,12 @@ class NtfyLiveTest {
     @Test
     fun requestAndReplyTravelThroughTheRealNtfyServer() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("live") == "true")
-        val pairing = PairingConfig("https://ntfy.sh", "fmacha-vault-test-${UUID.randomUUID()}", fx.SERVER)
+        val pairing = PairingConfig(
+            "https://ntfy.sh",
+            "fmacha-vault-test-${UUID.randomUUID()}",
+            fx.SERVER,
+            fx.DEVICE_NAME,
+        )
         val transport = NtfyTransport(pairing.ntfy, pairing.topic)
 
         val sent = transport.publish(fx.MESSAGE)
@@ -199,7 +213,7 @@ class NtfyLiveTest {
         assertEquals(fx.MESSAGE, readBack.message)
 
         val selection = Approval.prepareFromTopics(
-            listOf(pairing), fx.SAFE, fx.FINGERPRINT_SHOWN, fx.DEVICE_NAME, nowSeconds = fx.EXP - 1_000,
+            listOf(pairing), fx.SAFE, fx.FINGERPRINT_SHOWN, nowSeconds = fx.EXP - 1_000,
         )
         val reply = Approval.release(selection.prepared, X25519Identity.decode(fx.DEVICE_SECRET))
         Approval.publishReply(transport, reply)
@@ -209,7 +223,7 @@ class NtfyLiveTest {
 
         val again = assertThrows(Refused::class.java) {
             Approval.prepareFromTopics(
-                listOf(pairing), fx.SAFE, fx.FINGERPRINT_SHOWN, fx.DEVICE_NAME, nowSeconds = fx.EXP - 1_000,
+                listOf(pairing), fx.SAFE, fx.FINGERPRINT_SHOWN, nowSeconds = fx.EXP - 1_000,
             )
         }
         assertTrue(again.message.orEmpty().contains("not a valid request"))

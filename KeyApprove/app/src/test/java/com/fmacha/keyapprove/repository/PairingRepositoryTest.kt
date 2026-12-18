@@ -55,6 +55,34 @@ class PairingRepositoryTest {
         }
     }
 
+    @Test
+    fun deviceNamesBelongToPairingsAndCanBeReusedAcrossVaults() = runBlocking {
+        withRepository(temporaryFolder.newFile("pairing-registry.pb")) { repository ->
+            val first = repository.addConfigText(config("main", "topic-1234").toUnlockConf())
+            val second = repository.addConfigText(config("backup", "topic-5678").toUnlockConf())
+
+            repository.updateDeviceName(first.hostLabel, "phone-one")
+            repository.updateDeviceName(second.hostLabel, "phone-one")
+
+            assertEquals(
+                listOf(first.copy(deviceName = "phone-one"), second.copy(deviceName = "phone-one")),
+                repository.pairings.first(),
+            )
+        }
+    }
+
+    @Test
+    fun deletingPairingDoesNotDeleteOtherPairings() = runBlocking {
+        withRepository(temporaryFolder.newFile("pairing-registry.pb")) { repository ->
+            val first = repository.addConfigText(config("main", "topic-1234").toUnlockConf())
+            val second = repository.addConfigText(config("backup", "topic-5678").toUnlockConf())
+
+            repository.deletePairing(first.hostLabel)
+
+            assertEquals(listOf(second), repository.pairings.first())
+        }
+    }
+
     private suspend fun withRepository(file: File, block: suspend (PairingRepository) -> Unit) {
         val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {

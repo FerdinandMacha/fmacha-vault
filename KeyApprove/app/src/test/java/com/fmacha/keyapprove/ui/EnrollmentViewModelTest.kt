@@ -7,8 +7,7 @@ import com.fmacha.keyapprove.keys.PinGatedKeyVault
 import com.fmacha.keyapprove.keys.SecurityLevel
 import com.fmacha.keyapprove.repository.EnrollmentRepository
 import com.fmacha.keyapprove.repository.EnrollmentRequest
-import com.fmacha.keyapprove.repository.KeyRegistration
-import java.util.concurrent.atomic.AtomicInteger
+import com.fmacha.keyapprove.repository.SharedKey
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -44,219 +43,128 @@ class EnrollmentViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun collectsRegistrationsAndTracksNameValidation() = runTest(mainDispatcherRule.dispatcher) {
-        val repository = FakeEnrollmentRepository()
+    fun enrollsOneSharedKeyAndPassesThePrompt() = runTest(mainDispatcherRule.dispatcher) {
+        val repository = FakeEnrollmentRepository().apply { enrollGate = CompletableDeferred() }
         val viewModelStore = ViewModelStore()
         val viewModel = viewModelStore.viewModel(repository)
 
         try {
-            viewModel.uiState.first { !it.isLoadingRegistrations }
-            viewModel.onVaultNameChanged("Main Vault")
-            viewModel.onSafeNameChanged("Production-Safe")
-            viewModel.onDeviceNameChanged("Pixel-Phone")
-
-            val registration = registration()
-            repository.registrations.value = listOf(registration)
-
-            val state = viewModel.uiState.first { it.registrations.isNotEmpty() }
-            assertEquals("Main Vault", state.vaultName)
-            assertEquals("production-safe", state.safeName)
-            assertEquals("pixel-phone", state.deviceName)
-            assertFalse(state.isSafeNameInvalid)
-            assertFalse(state.isDeviceNameInvalid)
-            assertTrue(state.canAddRegistration)
-            assertEquals(listOf(registration), state.registrations)
-        } finally {
-            viewModelStore.clear()
-        }
-    }
-
-    @Test
-    fun successfulEnrollmentPassesRequestAndPromptThenClearsForm() = runTest(mainDispatcherRule.dispatcher) {
-        val repository = FakeEnrollmentRepository().apply {
-            addGate = CompletableDeferred()
-        }
-        val viewModelStore = ViewModelStore()
-        val viewModel = viewModelStore.viewModel(repository)
-
-        try {
-            viewModel.uiState.first { !it.isLoadingRegistrations }
-            fillForm(viewModel)
-            viewModel.onAddRegistration(prompt)
-
-            val request = repository.addRequests.receive()
-            assertEquals(EnrollmentRequest("Main Vault", "production-safe", "pixel-phone"), request)
+            viewModel.uiState.first { !it.isLoadingSharedKey }
+            assertTrue(viewModel.uiState.value.canEnroll)
+            viewModel.onEnrollSharedKey(prompt)
+            assertEquals(EnrollmentRequest(), repository.enrollRequests.receive())
             assertSame(prompt, repository.lastPrompt)
-            assertTrue(viewModel.uiState.value.isAddingRegistration)
+            assertTrue(viewModel.uiState.value.isEnrolling)
 
-            repository.addGate.complete(Unit)
-            val state = viewModel.uiState.first { !it.isAddingRegistration && it.vaultName.isEmpty() }
-            assertEquals("", state.safeName)
-            assertEquals("", state.deviceName)
-            assertEquals(null, state.error)
+            repository.enrollGate.complete(Unit)
+            val state = viewModel.uiState.first { it.sharedKey != null }
+            assertEquals(repository.sharedKey.value, state.sharedKey)
+            assertFalse(state.canEnroll)
         } finally {
             viewModelStore.clear()
         }
     }
 
     @Test
-    fun softwareBackedEnrollmentWaitsForConsentAndIncludesItInRequest() = runTest(mainDispatcherRule.dispatcher) {
+    fun softwareBackedEnrollmentWaitsForConsent() = runTest(mainDispatcherRule.dispatcher) {
         val repository = FakeEnrollmentRepository().apply {
             securityLevel = SecurityLevel.SOFTWARE
-            addGate = CompletableDeferred()
+            enrollGate = CompletableDeferred()
         }
         val viewModelStore = ViewModelStore()
         val viewModel = viewModelStore.viewModel(repository)
 
         try {
-            viewModel.uiState.first { !it.isLoadingRegistrations }
-            fillForm(viewModel)
-            viewModel.onAddRegistration(prompt)
-
+            viewModel.uiState.first { !it.isLoadingSharedKey }
+            viewModel.onEnrollSharedKey(prompt)
             viewModel.uiState.first { it.showSoftwareFallbackDialog }
-            assertTrue(repository.addRequests.tryReceive().isFailure)
+            assertTrue(repository.enrollRequests.tryReceive().isFailure)
 
             viewModel.onSoftwareFallbackConfirmed(prompt)
-            val request = repository.addRequests.receive()
-            assertTrue(request.acceptSoftwareFallback)
-            assertEquals(1, repository.probeCalls.get())
+            assertTrue(repository.enrollRequests.receive().acceptSoftwareFallback)
+            assertEquals(1, repository.probeCalls)
 
-            repository.addGate.complete(Unit)
-            viewModel.uiState.first { !it.isAddingRegistration && it.vaultName.isEmpty() }
+            repository.enrollGate.complete(Unit)
+            viewModel.uiState.first { it.sharedKey != null }
         } finally {
             viewModelStore.clear()
         }
     }
 
     @Test
-    fun dismissingSoftwareFallbackDoesNotEnrollOrDiscardForm() = runTest(mainDispatcherRule.dispatcher) {
-        val repository = FakeEnrollmentRepository().apply {
-            securityLevel = SecurityLevel.SOFTWARE
-        }
+    fun dismissingFallbackLeavesSharedKeyUnenrolled() = runTest(mainDispatcherRule.dispatcher) {
+        val repository = FakeEnrollmentRepository().apply { securityLevel = SecurityLevel.SOFTWARE }
         val viewModelStore = ViewModelStore()
         val viewModel = viewModelStore.viewModel(repository)
 
         try {
-            viewModel.uiState.first { !it.isLoadingRegistrations }
-            fillForm(viewModel)
-            viewModel.onAddRegistration(prompt)
+            viewModel.uiState.first { !it.isLoadingSharedKey }
+            viewModel.onEnrollSharedKey(prompt)
             viewModel.uiState.first { it.showSoftwareFallbackDialog }
-
             viewModel.onSoftwareFallbackDismissed()
 
-            val state = viewModel.uiState.first { !it.showSoftwareFallbackDialog && !it.isAddingRegistration }
-            assertEquals("Main Vault", state.vaultName)
-            assertEquals("production-safe", state.safeName)
-            assertEquals("pixel-phone", state.deviceName)
-            assertTrue(repository.addRequests.tryReceive().isFailure)
+            assertFalse(viewModel.uiState.value.showSoftwareFallbackDialog)
+            assertEquals(null, repository.sharedKey.value)
+            assertTrue(repository.enrollRequests.tryReceive().isFailure)
         } finally {
             viewModelStore.clear()
         }
     }
 
     @Test
-    fun deleteTracksTheRegistrationUntilRepositoryCompletes() = runTest(mainDispatcherRule.dispatcher) {
+    fun deleteRemovesTheSingleSharedKey() = runTest(mainDispatcherRule.dispatcher) {
         val repository = FakeEnrollmentRepository().apply {
+            sharedKey.value = SharedKey("public-key", SecurityLevel.TRUSTED_ENVIRONMENT)
             deleteGate = CompletableDeferred()
         }
-        val registration = registration()
-        repository.registrations.value = listOf(registration)
         val viewModelStore = ViewModelStore()
         val viewModel = viewModelStore.viewModel(repository)
 
         try {
-            viewModel.uiState.first { it.registrations.isNotEmpty() }
-            viewModel.onDeleteRegistration(registration)
-            assertEquals(registration.vaultName to registration.safeName, repository.deleteRequests.receive())
-            assertTrue(registration.keyAlias in viewModel.uiState.value.deletingRegistrationKeys)
-
+            viewModel.uiState.first { it.sharedKey != null }
+            viewModel.onDeleteSharedKey()
+            viewModel.uiState.first { it.isDeleting }
             repository.deleteGate.complete(Unit)
-            val state = viewModel.uiState.first { registration.keyAlias !in it.deletingRegistrationKeys }
-            assertTrue(state.error == null)
+            val state = viewModel.uiState.first { !it.isDeleting }
+            assertEquals(null, state.error)
+            assertEquals(null, state.sharedKey)
         } finally {
             viewModelStore.clear()
         }
     }
-
-    @Test
-    fun enrollmentFailureIsExposedAndKeepsTheForm() = runTest(mainDispatcherRule.dispatcher) {
-        val repository = FakeEnrollmentRepository().apply {
-            addFailure = IllegalStateException("Enrollment failed")
-        }
-        val viewModelStore = ViewModelStore()
-        val viewModel = viewModelStore.viewModel(repository)
-
-        try {
-            viewModel.uiState.first { !it.isLoadingRegistrations }
-            fillForm(viewModel)
-            viewModel.onAddRegistration(prompt)
-            repository.addRequests.receive()
-
-            val state = viewModel.uiState.first { it.error != null }
-            assertEquals("Enrollment failed", state.error)
-            assertEquals("Main Vault", state.vaultName)
-            assertEquals("production-safe", state.safeName)
-            assertEquals("pixel-phone", state.deviceName)
-            assertFalse(state.isAddingRegistration)
-        } finally {
-            viewModelStore.clear()
-        }
-    }
-
-    private fun fillForm(viewModel: EnrollmentViewModel) {
-        viewModel.onVaultNameChanged("Main Vault")
-        viewModel.onSafeNameChanged("Production-Safe")
-        viewModel.onDeviceNameChanged("Pixel-Phone")
-    }
-
-    private fun registration() = KeyRegistration(
-        vaultName = "Main Vault",
-        safeName = "production-safe",
-        deviceName = "pixel-phone",
-        publicKey = "test-public-key",
-        securityLevel = SecurityLevel.TRUSTED_ENVIRONMENT,
-    )
 
     private fun ViewModelStore.viewModel(repository: EnrollmentRepository): EnrollmentViewModel =
         ViewModelProvider(this, EnrollmentViewModel.Factory(repository))[EnrollmentViewModel::class.java]
 
     private class FakeEnrollmentRepository : EnrollmentRepository {
-        override val registrations = MutableStateFlow<List<KeyRegistration>>(emptyList())
-        override val activeDeviceName = MutableStateFlow<String?>(null)
+        override val sharedKey = MutableStateFlow<SharedKey?>(null)
         var securityLevel = SecurityLevel.TRUSTED_ENVIRONMENT
-        var addGate = CompletableDeferred<Unit>().apply { complete(Unit) }
+        var enrollGate = CompletableDeferred<Unit>().apply { complete(Unit) }
         var deleteGate = CompletableDeferred<Unit>().apply { complete(Unit) }
-        var addFailure: Exception? = null
+        var enrollFailure: Exception? = null
         var lastPrompt: EnrollmentPrompt? = null
-        val probeCalls = AtomicInteger()
-        val addRequests = Channel<EnrollmentRequest>(Channel.UNLIMITED)
-        val deleteRequests = Channel<Pair<String, String>>(Channel.UNLIMITED)
+        var probeCalls = 0
+        val enrollRequests = Channel<EnrollmentRequest>(Channel.UNLIMITED)
 
-        override fun probeSecurityLevel(vaultName: String, safeName: String): SecurityLevel {
-            probeCalls.incrementAndGet()
+        override fun probeSecurityLevel(): SecurityLevel {
+            probeCalls++
             return securityLevel
         }
 
-        override suspend fun addRegistration(
+        override suspend fun enrollSharedKey(
             request: EnrollmentRequest,
             prompt: EnrollmentPrompt,
-        ): KeyRegistration {
+        ): SharedKey {
             lastPrompt = prompt
-            addRequests.send(request)
-            addGate.await()
-            addFailure?.let { throw it }
-            return KeyRegistration(
-                vaultName = request.vaultName,
-                safeName = request.safeName,
-                deviceName = request.deviceName,
-                publicKey = "test-public-key",
-                securityLevel = securityLevel,
-            )
+            enrollRequests.send(request)
+            enrollGate.await()
+            enrollFailure?.let { throw it }
+            return SharedKey("public-key", securityLevel).also { sharedKey.value = it }
         }
 
-        override suspend fun deleteRegistration(vaultName: String, safeName: String) {
-            deleteRequests.send(vaultName to safeName)
+        override suspend fun deleteSharedKey() {
             deleteGate.await()
+            sharedKey.value = null
         }
     }
 

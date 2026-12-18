@@ -53,7 +53,7 @@ class MainActivity : FragmentActivity() {
         val enrollmentRepository: EnrollmentRepository = DefaultEnrollmentRepository(appContext)
         val mainViewModel = ViewModelProvider(
             this,
-            MainViewModel.Factory(enrollmentRepository) { PinGatedKeyVault(appContext) },
+            MainViewModel.Factory { PinGatedKeyVault(appContext) },
         )[MainViewModel::class.java]
         val enrollmentViewModel = ViewModelProvider(
             this,
@@ -106,16 +106,6 @@ class MainActivity : FragmentActivity() {
                             .fillMaxSize()
                             .padding(innerPadding),
                     ) {
-                        mainUiState.activeDeviceError?.let { error ->
-                            Text(
-                                error,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 24.dp, vertical = 6.dp),
-                            )
-                        }
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier.weight(1f),
@@ -133,7 +123,6 @@ class MainActivity : FragmentActivity() {
                                         ApprovalScreen(
                                             activity = this@MainActivity,
                                             vault = readyVault,
-                                            device = mainUiState.activeDeviceName ?: "(not enrolled)",
                                             viewModel = approvalViewModel,
                                             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                                             isActive = pagerState.currentPage == AppPages.APPROVE,
@@ -148,7 +137,6 @@ class MainActivity : FragmentActivity() {
                                 AppPages.ENROLLMENT -> EnrollmentScreen(
                                     activity = this@MainActivity,
                                     viewModel = enrollmentViewModel,
-                                    pairedVaultNames = pairingState.pairings.map { it.hostLabel },
                                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                                 )
                             }
@@ -196,8 +184,8 @@ private fun appHeaderContent(
         subtitle = "Authenticator enrollment",
         stages = listOf("Enrolled", "Setup"),
         selectedStage = when {
-            enrollmentState.isLoadingRegistrations || enrollmentState.error != null -> null
-            enrollmentState.registrations.isEmpty() -> "Setup"
+            enrollmentState.isLoadingSharedKey || enrollmentState.error != null -> null
+            enrollmentState.sharedKey == null -> "Setup"
             else -> "Enrolled"
         },
     )
