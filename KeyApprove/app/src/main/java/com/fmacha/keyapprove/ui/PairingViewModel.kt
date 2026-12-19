@@ -20,7 +20,6 @@ import kotlinx.coroutines.withContext
 
 data class PairingUiState(
     val pairings: List<PairingConfig> = emptyList(),
-    val deviceNameDrafts: Map<String, String> = emptyMap(),
     val isLoadingPairings: Boolean = true,
     val isScanning: Boolean = false,
     val isImporting: Boolean = false,
@@ -33,6 +32,7 @@ class PairingViewModel(
     private val repository: PairingRepository,
     private val configReader: PairingConfigReader,
 ) : ViewModel() {
+
     private val _uiState = MutableStateFlow(PairingUiState())
     val uiState: StateFlow<PairingUiState> = _uiState.asStateFlow()
 
@@ -79,24 +79,17 @@ class PairingViewModel(
         _uiState.update { it.copy(isScanning = false) }
     }
 
-    fun onDeviceNameChanged(hostLabel: String, deviceName: String) {
-        _uiState.update {
-            it.copy(deviceNameDrafts = it.deviceNameDrafts + (hostLabel to deviceName.lowercase()))
-        }
-    }
-
-    fun onSaveDeviceName(hostLabel: String) {
-        val deviceName = _uiState.value.deviceNameDrafts[hostLabel]
-            ?: _uiState.value.pairings.firstOrNull { it.hostLabel == hostLabel }?.deviceName.orEmpty()
-        updatePairing(hostLabel) { repository.updateDeviceName(hostLabel, deviceName) }
-    }
-
     fun onDeletePairing(hostLabel: String) {
         updatePairing(hostLabel) { repository.deletePairing(hostLabel) }
     }
 
+    fun onUseEnrolledDeviceName(hostLabel: String, deviceName: String) {
+        updatePairing(hostLabel) { repository.updateDeviceName(hostLabel, deviceName) }
+    }
+
     private fun updatePairing(hostLabel: String, operation: suspend () -> Unit) {
         if (hostLabel in _uiState.value.updatingPairings) return
+
         _uiState.update {
             it.copy(
                 error = null,
@@ -104,6 +97,7 @@ class PairingViewModel(
                 updatingPairings = it.updatingPairings + hostLabel,
             )
         }
+
         viewModelScope.launch {
             try {
                 operation()
@@ -113,10 +107,7 @@ class PairingViewModel(
                 _uiState.update { it.copy(error = exception.message ?: "Could not update the pairing.") }
             } finally {
                 _uiState.update {
-                    it.copy(
-                        updatingPairings = it.updatingPairings - hostLabel,
-                        deviceNameDrafts = it.deviceNameDrafts - hostLabel,
-                    )
+                    it.copy(updatingPairings = it.updatingPairings - hostLabel)
                 }
             }
         }
@@ -135,17 +126,20 @@ class PairingViewModel(
         }
     }
 
-    fun onQrScanned(text: String) {
+    fun onQrScanned(text: String, deviceName: String?) {
         if (!_uiState.value.isScanning) return
+
         importConfig(
             readConfigText = { text },
+            deviceName = deviceName,
             ioErrorMessage = "Could not store the pairing config.",
         )
     }
 
-    fun onConfigFileSelected(uri: Uri) {
+    fun onConfigFileSelected(uri: Uri, deviceName: String?) {
         importConfig(
             readConfigText = { withContext(Dispatchers.IO) { configReader.read(uri) } },
+            deviceName = deviceName,
             ioErrorMessage = "Could not read or store the pairing config.",
             securityErrorMessage = "The selected config could not be accessed.",
         )
@@ -153,6 +147,7 @@ class PairingViewModel(
 
     private fun importConfig(
         readConfigText: suspend () -> String,
+        deviceName: String?,
         ioErrorMessage: String,
         securityErrorMessage: String? = null,
     ) {
@@ -164,7 +159,7 @@ class PairingViewModel(
 
         viewModelScope.launch {
             try {
-                val config = repository.addConfigText(readConfigText())
+                val config = repository.addConfigText(readConfigText(), deviceName)
                 _uiState.update { it.copy(status = "Paired with ${config.hostLabel}.", error = null) }
             } catch (exception: CancellationException) {
                 throw exception
@@ -190,10 +185,12 @@ class PairingViewModel(
         private val repository: PairingRepository,
         private val configReader: PairingConfigReader,
     ) : ViewModelProvider.Factory {
+
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (!modelClass.isAssignableFrom(PairingViewModel::class.java)) {
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
             }
+
             @Suppress("UNCHECKED_CAST")
             return PairingViewModel(repository, configReader) as T
         }

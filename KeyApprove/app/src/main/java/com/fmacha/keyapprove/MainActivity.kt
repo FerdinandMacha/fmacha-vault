@@ -47,16 +47,20 @@ import com.fmacha.keyapprove.ui.theme.KeyApproveTheme
 import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
         val appContext = applicationContext
+
         val enrollmentRepository: EnrollmentRepository = DefaultEnrollmentRepository(appContext)
+
         val mainViewModel = ViewModelProvider(
             this,
             MainViewModel.Factory { PinGatedKeyVault(appContext) },
         )[MainViewModel::class.java]
+
         val enrollmentViewModel = ViewModelProvider(
             this,
             EnrollmentViewModel.Factory(
@@ -64,11 +68,14 @@ class MainActivity : FragmentActivity() {
                 defaultDeviceName = defaultDeviceNameFromModel(Build.MODEL),
             ),
         )[EnrollmentViewModel::class.java]
+
         val pairingRepository: PairingRepository = DefaultPairingRepository(appContext)
+
         val approvalViewModel = ViewModelProvider(
             this,
             ApprovalViewModel.Factory(pairingRepository, DefaultApprovalWorkflow()),
         )[ApprovalViewModel::class.java]
+
         val pairingViewModel = ViewModelProvider(
             this,
             PairingViewModel.Factory(
@@ -76,24 +83,28 @@ class MainActivity : FragmentActivity() {
                 AndroidPairingConfigReader(appContext),
             ),
         )[PairingViewModel::class.java]
+
         setContent {
             val mainUiState by mainViewModel.uiState.collectAsStateWithLifecycle()
             val vault by mainViewModel.keyVault.collectAsStateWithLifecycle()
             val approvalState by approvalViewModel.uiState.collectAsStateWithLifecycle()
             val pairingState by pairingViewModel.uiState.collectAsStateWithLifecycle()
             val enrollmentState by enrollmentViewModel.uiState.collectAsStateWithLifecycle()
+
             KeyApproveTheme {
                 val pagerState = rememberPagerState(
                     initialPage = AppPages.APPROVE,
                     pageCount = { AppPages.COUNT },
                 )
                 val coroutineScope = rememberCoroutineScope()
+
                 val headerContent = appHeaderContent(
                     currentPage = pagerState.currentPage,
                     approvalStep = approvalState.step,
                     pairingState = pairingState,
                     enrollmentState = enrollmentState,
                 )
+
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     topBar = { AppHeader(content = headerContent) },
@@ -129,20 +140,35 @@ class MainActivity : FragmentActivity() {
                                             activity = this@MainActivity,
                                             vault = readyVault,
                                             viewModel = approvalViewModel,
-                                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .verticalScroll(rememberScrollState()),
                                             isActive = pagerState.currentPage == AppPages.APPROVE,
                                         )
                                     }
                                 }
+
                                 AppPages.SERVERS -> PairingScreen(
                                     viewModel = pairingViewModel,
-                                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                                    keyStoreStatus = mainUiState.keyStoreStatus,
+                                    enrollmentState = enrollmentState,
+                                    onGoToEnrollment = {
+                                        coroutineScope.launch {
+                                            pagerState.animateScrollToPage(AppPages.ENROLLMENT)
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState()),
                                     isActive = pagerState.currentPage == AppPages.SERVERS,
                                 )
+
                                 AppPages.ENROLLMENT -> EnrollmentScreen(
                                     activity = this@MainActivity,
                                     viewModel = enrollmentViewModel,
-                                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState()),
                                 )
                             }
                         }
@@ -151,7 +177,6 @@ class MainActivity : FragmentActivity() {
             }
         }
     }
-
 }
 
 private fun appHeaderContent(
@@ -162,12 +187,14 @@ private fun appHeaderContent(
 ): AppHeaderContent = when (currentPage) {
     AppPages.APPROVE -> {
         val terminalStage = if (approvalStep is ApprovalStep.Denied) "Denied" else "Done"
+
         val selectedStage = when (approvalStep) {
             ApprovalStep.Entry, ApprovalStep.Looking -> "Entry"
             is ApprovalStep.Ready, ApprovalStep.Releasing -> "Ready"
             is ApprovalStep.Done -> "Done"
             is ApprovalStep.Denied -> "Denied"
         }
+
         AppHeaderContent(
             subtitle = "Approve unlock",
             stages = listOf("Entry", "Ready", terminalStage),
@@ -177,11 +204,20 @@ private fun appHeaderContent(
 
     AppPages.SERVERS -> AppHeaderContent(
         subtitle = "Paired servers",
-        stages = listOf("Paired", "Empty"),
-        selectedStage = when {
-            pairingState.isLoadingPairings || pairingState.error != null -> null
-            pairingState.pairings.isEmpty() -> "Empty"
-            else -> "Paired"
+        badge = when {
+            pairingState.isLoadingPairings || enrollmentState.isLoadingSharedKey -> null
+            pairingState.error != null -> AppHeaderBadge(
+                label = "Error",
+                tone = AppHeaderBadgeTone.Error,
+            )
+            pairingState.pairings.isEmpty() -> AppHeaderBadge(
+                label = "Not paired",
+                tone = AppHeaderBadgeTone.Error,
+            )
+            else -> AppHeaderBadge(
+                label = "Paired",
+                tone = AppHeaderBadgeTone.Success,
+            )
         },
     )
 
@@ -218,9 +254,18 @@ private fun KeyVaultInitializationContent(
                 CircularProgressIndicator()
                 Text("Loading secure storage…")
             }
-            KeyStoreStatus.ScreenLockRequired -> Text("Set a screen lock to use secure storage.")
-            is KeyStoreStatus.Available -> Text("Secure storage is not ready yet.")
-            is KeyStoreStatus.Unavailable -> Text(status.message ?: "Secure storage is unavailable.")
+
+            KeyStoreStatus.ScreenLockRequired -> {
+                Text("Set a screen lock to use secure storage.")
+            }
+
+            is KeyStoreStatus.Available -> {
+                Text("Secure storage is not ready yet.")
+            }
+
+            is KeyStoreStatus.Unavailable -> {
+                Text(status.message ?: "Secure storage is unavailable.")
+            }
         }
     }
 }
