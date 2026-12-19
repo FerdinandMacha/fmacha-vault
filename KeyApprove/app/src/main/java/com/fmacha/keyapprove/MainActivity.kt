@@ -187,11 +187,16 @@ private fun appHeaderContent(
 
     AppPages.ENROLLMENT -> AppHeaderContent(
         subtitle = "Authenticator enrollment",
-        stages = listOf("Enrolled", "Setup"),
-        selectedStage = when {
+        badge = when {
             enrollmentState.isLoadingSharedKey || enrollmentState.error != null -> null
-            enrollmentState.sharedKey == null -> "Setup"
-            else -> "Enrolled"
+            enrollmentState.sharedKey == null -> AppHeaderBadge(
+                label = "Not enrolled",
+                tone = AppHeaderBadgeTone.Error,
+            )
+            else -> AppHeaderBadge(
+                label = "Enrolled",
+                tone = AppHeaderBadgeTone.Success,
+            )
         },
     )
 

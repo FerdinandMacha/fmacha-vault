@@ -2,6 +2,7 @@ package com.fmacha.keyapprove
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,23 +37,18 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fmacha.keyapprove.ui.ApprovalStep
-
-private val BrandBrown = Color(0xFF713000)
-private val HeaderBackground = Color(0xFFFFF8F5)
-private val NavigationBackground = Color(0xFFFFF1EA)
-private val SelectedIconBackground = Color(0xFFFFBEA2)
-private val SegmentBackground = Color(0xFFF8E5DC)
-private val InactiveForeground = Color(0xFF63483C)
-private val HeaderForeground = Color(0xFF2C211C)
 
 private enum class AppIcon {
     Shield,
     Lock,
     Server,
     Key,
+    CheckCircle,
+    ErrorCircle,
 }
 
 internal object AppPages {
@@ -68,10 +64,21 @@ private data class AppDestination(
     val icon: AppIcon,
 )
 
+internal enum class AppHeaderBadgeTone {
+    Success,
+    Error,
+}
+
+internal data class AppHeaderBadge(
+    val label: String,
+    val tone: AppHeaderBadgeTone,
+)
+
 internal data class AppHeaderContent(
     val subtitle: String,
-    val stages: List<String>,
-    val selectedStage: String?,
+    val stages: List<String> = emptyList(),
+    val selectedStage: String? = null,
+    val badge: AppHeaderBadge? = null,
 )
 
 private val appDestinations = listOf(
@@ -83,6 +90,7 @@ private val appDestinations = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppHeader(content: AppHeaderContent) {
+    val colorScheme = MaterialTheme.colorScheme
     TopAppBar(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -90,41 +98,46 @@ internal fun AppHeader(content: AppHeaderContent) {
                     modifier = Modifier
                         .size(36.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(BrandBrown),
+                        .background(colorScheme.primary),
                     contentAlignment = Alignment.Center,
                 ) {
-                    AppGlyph(AppIcon.Shield, Color.White, Modifier.size(20.dp))
+                    AppGlyph(AppIcon.Shield, colorScheme.onPrimary, Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(8.dp))
                 Column {
                     Text(
                         "KeyApprove",
-                        color = HeaderForeground,
+                        color = colorScheme.onSurface,
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
                         content.subtitle,
-                        color = InactiveForeground,
+                        color = colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
             }
         },
         actions = {
-            HeaderStageIndicator(
-                stages = content.stages,
-                selectedStage = content.selectedStage,
-            )
+            val badge = content.badge
+            when {
+                badge != null -> HeaderStatusBadge(badge = badge)
+                content.stages.isNotEmpty() -> HeaderStageIndicator(
+                    stages = content.stages,
+                    selectedStage = content.selectedStage,
+                )
+            }
         },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = HeaderBackground),
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = colorScheme.surface),
     )
 }
 
 @Composable
 private fun HeaderStageIndicator(stages: List<String>, selectedStage: String?) {
+    val colorScheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.padding(end = 8.dp),
-        color = SegmentBackground,
+        color = colorScheme.surfaceContainerHigh,
         shape = CircleShape,
     ) {
         Row(modifier = Modifier.padding(3.dp)) {
@@ -133,13 +146,13 @@ private fun HeaderStageIndicator(stages: List<String>, selectedStage: String?) {
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(if (selected) BrandBrown else Color.Transparent)
+                        .background(if (selected) colorScheme.primary else Color.Transparent)
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         label,
-                        color = if (selected) Color.White else InactiveForeground,
+                        color = if (selected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall,
                         fontSize = 11.sp,
                     )
@@ -150,17 +163,56 @@ private fun HeaderStageIndicator(stages: List<String>, selectedStage: String?) {
 }
 
 @Composable
+private fun HeaderStatusBadge(badge: AppHeaderBadge) {
+    val colorScheme = MaterialTheme.colorScheme
+    val (background, foreground, icon) = when (badge.tone) {
+        AppHeaderBadgeTone.Success -> Triple(
+            colorScheme.tertiaryContainer,
+            colorScheme.onTertiaryContainer,
+            AppIcon.CheckCircle,
+        )
+        AppHeaderBadgeTone.Error -> Triple(
+            colorScheme.errorContainer,
+            colorScheme.onErrorContainer,
+            AppIcon.ErrorCircle,
+        )
+    }
+    Row(
+        modifier = Modifier
+            .padding(end = 12.dp)
+            .clip(CircleShape)
+            .background(background)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        AppGlyph(
+            icon = icon,
+            tint = foreground,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text = badge.label,
+            color = foreground,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+        )
+    }
+}
+
+@Composable
 internal fun AppBottomBar(currentPage: Int, onSelectPage: (Int) -> Unit) {
+    val colorScheme = MaterialTheme.colorScheme
+    val dividerColor = colorScheme.outlineVariant.copy(alpha = 0.6f)
     NavigationBar(
         modifier = Modifier.drawBehind {
             drawLine(
-                color = Color(0xFFE9D1C5),
+                color = dividerColor,
                 start = Offset(0f, 0f),
                 end = Offset(size.width, 0f),
                 strokeWidth = 1.dp.toPx(),
             )
         },
-        containerColor = NavigationBackground,
+        containerColor = colorScheme.surfaceContainerLow,
         tonalElevation = 0.dp,
     ) {
         appDestinations.forEach { destination ->
@@ -174,22 +226,22 @@ internal fun AppBottomBar(currentPage: Int, onSelectPage: (Int) -> Unit) {
                             .width(56.dp)
                             .height(32.dp)
                             .clip(CircleShape)
-                            .background(if (selected) SelectedIconBackground else Color.Transparent),
+                            .background(if (selected) colorScheme.secondaryContainer else Color.Transparent),
                         contentAlignment = Alignment.Center,
                     ) {
                         AppGlyph(
                             icon = destination.icon,
-                            tint = if (selected) BrandBrown else InactiveForeground,
+                            tint = if (selected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(22.dp),
                         )
                     }
                 },
                 label = { Text(destination.label, style = MaterialTheme.typography.labelSmall) },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = BrandBrown,
-                    selectedTextColor = BrandBrown,
-                    unselectedIconColor = InactiveForeground,
-                    unselectedTextColor = InactiveForeground,
+                    selectedIconColor = colorScheme.onSecondaryContainer,
+                    selectedTextColor = colorScheme.primary,
+                    unselectedIconColor = colorScheme.onSurfaceVariant,
+                    unselectedTextColor = colorScheme.onSurfaceVariant,
                     indicatorColor = Color.Transparent,
                 ),
             )
@@ -262,6 +314,22 @@ private fun AppGlyph(icon: AppIcon, tint: Color, modifier: Modifier = Modifier) 
                     drawLine(tint, Offset(10.2f, 12f), Offset(21f, 12f), strokeWidth = 1.8f)
                     drawLine(tint, Offset(17f, 12f), Offset(17f, 15f), strokeWidth = 1.8f)
                     drawLine(tint, Offset(19.5f, 12f), Offset(19.5f, 14f), strokeWidth = 1.8f)
+                }
+
+                AppIcon.CheckCircle -> {
+                    drawCircle(tint, radius = 9.2f, center = Offset(12f, 12f), style = stroke)
+                    val check = Path().apply {
+                        moveTo(8f, 12.2f)
+                        lineTo(10.8f, 15f)
+                        lineTo(16f, 9.5f)
+                    }
+                    drawPath(check, tint, style = stroke)
+                }
+
+                AppIcon.ErrorCircle -> {
+                    drawCircle(tint, radius = 9.2f, center = Offset(12f, 12f), style = stroke)
+                    drawLine(tint, Offset(12f, 7.5f), Offset(12f, 13f), strokeWidth = 1.8f, cap = StrokeCap.Round)
+                    drawCircle(tint, radius = 1f, center = Offset(12f, 16.3f))
                 }
             }
         }

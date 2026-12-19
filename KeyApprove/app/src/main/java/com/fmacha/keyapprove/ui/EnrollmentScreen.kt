@@ -6,7 +6,6 @@ import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,75 +67,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fmacha.keyapprove.core.Protocol
 import com.fmacha.keyapprove.keys.SecurityLevel
 import com.fmacha.keyapprove.repository.SharedKey
+import com.fmacha.keyapprove.ui.theme.KeyApproveTheme
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
-
-private data class EnrollmentPalette(
-    val primary: Color,
-    val onPrimary: Color,
-    val secondaryContainer: Color,
-    val onSecondaryContainer: Color,
-    val tertiaryContainer: Color,
-    val onTertiaryContainer: Color,
-    val error: Color,
-    val errorContainer: Color,
-    val onErrorContainer: Color,
-    val surface: Color,
-    val surfaceContainerLowest: Color,
-    val surfaceContainerLow: Color,
-    val surfaceContainer: Color,
-    val surfaceContainerHigh: Color,
-    val onSurface: Color,
-    val onSurfaceVariant: Color,
-    val outline: Color,
-    val outlineVariant: Color,
-)
-
-private val LightEnrollmentPalette = EnrollmentPalette(
-    primary = Color(0xFF662A00),
-    onPrimary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFFEC2A2),
-    onSecondaryContainer = Color(0xFF794D35),
-    tertiaryContainer = Color(0xFF8A3C00),
-    onTertiaryContainer = Color(0xFFFFF1EB),
-    error = Color(0xFFBA1A1A),
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF93000A),
-    surface = Color(0xFFFFF8F6),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFFF1EB),
-    surfaceContainer = Color(0xFFFCEAE2),
-    surfaceContainerHigh = Color(0xFFF7E5DD),
-    onSurface = Color(0xFF231A15),
-    onSurfaceVariant = Color(0xFF55433A),
-    outline = Color(0xFF887368),
-    outlineVariant = Color(0xFFDBC1B5),
-)
-
-private val DarkEnrollmentPalette = EnrollmentPalette(
-    primary = Color(0xFFFFB68E),
-    onPrimary = Color(0xFF542200),
-    secondaryContainer = Color(0xFF683F27),
-    onSecondaryContainer = Color(0xFFE5AC8D),
-    tertiaryContainer = Color(0xFF5C3317),
-    onTertiaryContainer = Color(0xFFFFDCC4),
-    error = Color(0xFFFFB4AB),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFDAD6),
-    surface = Color(0xFF1A120D),
-    surfaceContainerLowest = Color(0xFF140C08),
-    surfaceContainerLow = Color(0xFF231A15),
-    surfaceContainer = Color(0xFF271E19),
-    surfaceContainerHigh = Color(0xFF322823),
-    onSurface = Color(0xFFF1DFD7),
-    onSurfaceVariant = Color(0xFFDBC1B5),
-    outline = Color(0xFFA38C81),
-    outlineVariant = Color(0xFF55433A),
-)
-
-@Composable
-private fun enrollmentPalette(): EnrollmentPalette =
-    if (isSystemInDarkTheme()) DarkEnrollmentPalette else LightEnrollmentPalette
 
 private enum class EnrollmentIcon {
     VerifiedShield,
@@ -144,7 +77,6 @@ private enum class EnrollmentIcon {
     Key,
     Copy,
     Check,
-    Terminal,
     Delete,
 }
 
@@ -178,7 +110,7 @@ internal fun EnrollmentContent(
     onSoftwareFallbackDismissed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = enrollmentPalette()
+    val colorScheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val copyToClipboard = remember(context) {
         { label: String, value: String ->
@@ -193,7 +125,7 @@ internal fun EnrollmentContent(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(palette.surface)
+            .background(colorScheme.surface)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -201,14 +133,15 @@ internal fun EnrollmentContent(
             securityLevel = effectiveLevel,
             isProbing = state.isProbingSecurityLevel,
             probeError = state.securityProbeError,
-            palette = palette,
+            isEnrolled = state.sharedKey != null,
+            showSoftwareNotice = !state.isLoadingSharedKey && !state.isProbingSecurityLevel,
         )
 
         when {
             state.isLoadingSharedKey -> {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = palette.surfaceContainerLow,
+                    color = colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -219,12 +152,12 @@ internal fun EnrollmentContent(
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
                             strokeWidth = 2.dp,
-                            color = palette.primary,
+                            color = colorScheme.primary,
                         )
                         Text(
                             "Loading device key…",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = palette.onSurfaceVariant,
+                            color = colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -233,7 +166,6 @@ internal fun EnrollmentContent(
             state.sharedKey == null -> {
                 SetupPanel(
                     state = state,
-                    palette = palette,
                     onDeviceNameChanged = onDeviceNameChanged,
                     onEnroll = onEnroll,
                 )
@@ -243,7 +175,6 @@ internal fun EnrollmentContent(
                 EnrolledPanel(
                     sharedKey = state.sharedKey,
                     isDeleting = state.isDeleting,
-                    palette = palette,
                     onCopy = copyToClipboard,
                     onDelete = onDelete,
                 )
@@ -253,13 +184,13 @@ internal fun EnrollmentContent(
         state.error?.let { error ->
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = palette.errorContainer,
+                color = colorScheme.errorContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
                     text = error,
                     modifier = Modifier.padding(12.dp),
-                    color = palette.onErrorContainer,
+                    color = colorScheme.onErrorContainer,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -296,8 +227,10 @@ private fun KeystoreStatusSection(
     securityLevel: SecurityLevel?,
     isProbing: Boolean,
     probeError: String?,
-    palette: EnrollmentPalette,
+    isEnrolled: Boolean,
+    showSoftwareNotice: Boolean,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -307,20 +240,19 @@ private fun KeystoreStatusSection(
             Text(
                 text = "Device key",
                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = palette.onSurface,
+                color = colorScheme.onSurface,
             )
             SecurityStatusBadge(
                 securityLevel = securityLevel,
                 isProbing = isProbing,
                 probeError = probeError,
-                palette = palette,
             )
         }
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
-            color = palette.surfaceContainerLow,
+            color = colorScheme.surfaceContainerLow,
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -329,24 +261,62 @@ private fun KeystoreStatusSection(
                 Text(
                     text = "AndroidKeyStore probe",
                     style = MaterialTheme.typography.labelSmall,
-                    color = palette.onSurfaceVariant,
+                    color = colorScheme.onSurfaceVariant,
                 )
                 val (detailText, detailColor) = when {
-                    isProbing -> "Checking key protection level…" to palette.onSurfaceVariant
-                    probeError != null -> probeError to palette.error
+                    isProbing -> "Checking key protection level…" to colorScheme.onSurfaceVariant
+                    probeError != null -> probeError to colorScheme.error
                     securityLevel == SecurityLevel.STRONGBOX ->
-                        "StrongBox AES-256-GCM key wraps your X25519 identity" to palette.onSurface
+                        "StrongBox AES-256-GCM key wraps your X25519 identity" to colorScheme.onSurface
                     securityLevel == SecurityLevel.TRUSTED_ENVIRONMENT ->
-                        "TEE AES-256-GCM key wraps your X25519 identity" to palette.onSurface
+                        "TEE AES-256-GCM key wraps your X25519 identity" to colorScheme.onSurface
                     securityLevel == SecurityLevel.SOFTWARE ->
-                        "Software AES-256-GCM key (no hardware isolation)" to palette.onSurface
-                    else -> "Key protection level unavailable" to palette.onSurfaceVariant
+                        "Software AES-256-GCM key (no hardware isolation)" to colorScheme.onSurface
+                    else -> "Key protection level unavailable" to colorScheme.onSurfaceVariant
                 }
                 Text(
                     text = detailText,
                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                     color = detailColor,
                 )
+            }
+        }
+
+        if (showSoftwareNotice && securityLevel == SecurityLevel.SOFTWARE) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = colorScheme.secondaryContainer,
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    EnrollmentGlyph(
+                        icon = EnrollmentIcon.Warning,
+                        tint = colorScheme.onSecondaryContainer,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .size(20.dp),
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Software-only keystore",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colorScheme.onSecondaryContainer,
+                        )
+                        Text(
+                            text = if (isEnrolled) {
+                                "This device lacks hardware-backed key storage. The key is software-backed and provides weaker protection than TEE or StrongBox."
+                            } else {
+                                "This device lacks hardware-backed key storage. Enrolling will prompt for explicit confirmation."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSecondaryContainer,
+                        )
+                    }
+                }
             }
         }
     }
@@ -357,36 +327,36 @@ private fun SecurityStatusBadge(
     securityLevel: SecurityLevel?,
     isProbing: Boolean,
     probeError: String?,
-    palette: EnrollmentPalette,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val (label, icon, background, foreground) = when {
         securityLevel == SecurityLevel.STRONGBOX || securityLevel == SecurityLevel.TRUSTED_ENVIRONMENT ->
             BadgeSpec(
                 label = "Hardware-backed",
                 icon = EnrollmentIcon.VerifiedShield,
-                background = palette.secondaryContainer,
-                foreground = palette.onSecondaryContainer,
+                background = colorScheme.tertiaryContainer,
+                foreground = colorScheme.onTertiaryContainer,
             )
         securityLevel == SecurityLevel.SOFTWARE ->
             BadgeSpec(
                 label = "Software-only",
                 icon = EnrollmentIcon.Warning,
-                background = palette.tertiaryContainer,
-                foreground = palette.onTertiaryContainer,
+                background = colorScheme.secondaryContainer,
+                foreground = colorScheme.onSecondaryContainer,
             )
         probeError != null ->
             BadgeSpec(
                 label = "Unavailable",
                 icon = EnrollmentIcon.Warning,
-                background = palette.errorContainer,
-                foreground = palette.onErrorContainer,
+                background = colorScheme.errorContainer,
+                foreground = colorScheme.onErrorContainer,
             )
         isProbing ->
             BadgeSpec(
                 label = "Checking…",
                 icon = null,
-                background = palette.surfaceContainerHigh,
-                foreground = palette.onSurfaceVariant,
+                background = colorScheme.surfaceContainerHigh,
+                foreground = colorScheme.onSurfaceVariant,
             )
         else -> return
     }
@@ -424,50 +394,16 @@ private data class BadgeSpec(
 @Composable
 private fun SetupPanel(
     state: EnrollmentUiState,
-    palette: EnrollmentPalette,
     onDeviceNameChanged: (String) -> Unit,
     onEnroll: () -> Unit,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (state.detectedSecurityLevel == SecurityLevel.SOFTWARE) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = palette.tertiaryContainer,
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    EnrollmentGlyph(
-                        icon = EnrollmentIcon.Warning,
-                        tint = palette.onTertiaryContainer,
-                        modifier = Modifier
-                            .padding(top = 2.dp)
-                            .size(20.dp),
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "Software-only keystore",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = palette.onTertiaryContainer,
-                        )
-                        Text(
-                            text = "This device lacks hardware-backed key storage. Enrolling will prompt for explicit confirmation.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = palette.onTertiaryContainer,
-                        )
-                    }
-                }
-            }
-        }
-
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
-            color = palette.surfaceContainerLowest,
-            border = BorderStroke(1.dp, palette.outlineVariant),
+            color = colorScheme.surfaceContainerLowest,
+            border = BorderStroke(1.dp, colorScheme.outlineVariant),
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -477,12 +413,12 @@ private fun SetupPanel(
                     Text(
                         text = "Enroll this device",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = palette.onSurface,
+                        color = colorScheme.onSurface,
                     )
                     Text(
                         text = "Choose a unique device name to generate your X25519 identity protected by AndroidKeyStore.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = palette.onSurfaceVariant,
+                        color = colorScheme.onSurfaceVariant,
                     )
                 }
 
@@ -490,7 +426,7 @@ private fun SetupPanel(
                     Text(
                         text = "Device name",
                         style = MaterialTheme.typography.labelLarge,
-                        color = palette.onSurface,
+                        color = colorScheme.onSurface,
                     )
                     OutlinedTextField(
                         value = state.deviceName,
@@ -508,7 +444,7 @@ private fun SetupPanel(
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontFamily = FontFamily.Monospace,
                                 ),
-                                color = palette.onSurfaceVariant.copy(alpha = 0.8f),
+                                color = colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                             )
                         },
                         supportingText = {
@@ -528,16 +464,16 @@ private fun SetupPanel(
                         ),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = palette.primary,
-                            unfocusedBorderColor = palette.outline,
-                            focusedTextColor = palette.onSurface,
-                            unfocusedTextColor = palette.onSurface,
-                            focusedContainerColor = palette.surfaceContainerLow,
-                            unfocusedContainerColor = palette.surfaceContainerLow,
-                            errorBorderColor = palette.error,
-                            errorSupportingTextColor = palette.error,
-                            focusedSupportingTextColor = palette.onSurfaceVariant,
-                            unfocusedSupportingTextColor = palette.onSurfaceVariant,
+                            focusedBorderColor = colorScheme.primary,
+                            unfocusedBorderColor = colorScheme.outline,
+                            focusedTextColor = colorScheme.onSurface,
+                            unfocusedTextColor = colorScheme.onSurface,
+                            focusedContainerColor = colorScheme.surfaceContainerLow,
+                            unfocusedContainerColor = colorScheme.surfaceContainerLow,
+                            errorBorderColor = colorScheme.error,
+                            errorSupportingTextColor = colorScheme.error,
+                            focusedSupportingTextColor = colorScheme.onSurfaceVariant,
+                            unfocusedSupportingTextColor = colorScheme.onSurfaceVariant,
                         ),
                     )
                 }
@@ -551,15 +487,15 @@ private fun SetupPanel(
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.primary,
-                        contentColor = palette.onPrimary,
+                        containerColor = colorScheme.primary,
+                        contentColor = colorScheme.onPrimary,
                     ),
                 ) {
                     if (state.isEnrolling) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
-                            color = palette.onPrimary,
+                            color = colorScheme.onPrimary,
                         )
                     } else {
                         EnrollmentGlyph(
@@ -583,22 +519,19 @@ private fun SetupPanel(
 private fun EnrolledPanel(
     sharedKey: SharedKey,
     isDeleting: Boolean,
-    palette: EnrollmentPalette,
     onCopy: (label: String, value: String) -> Unit,
     onDelete: () -> Unit,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val fingerprint = remember(sharedKey.publicKey) {
         Protocol.showFingerprint(Protocol.deviceFingerprint(sharedKey.publicKey))
     }
-    val registerName = sharedKey.deviceName.ifBlank { "<device-name>" }
-    val registerCommand = "device-register.py $registerName ${sharedKey.publicKey}"
-    val registerCommandPreview = "device-register.py $registerName ${sharedKey.publicKey.take(10)}…"
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
-            color = palette.surfaceContainerLow,
+            color = colorScheme.surfaceContainerLow,
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -608,12 +541,12 @@ private fun EnrolledPanel(
                     Text(
                         text = "Enrolled identity",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = palette.onSurface,
+                        color = colorScheme.onSurface,
                     )
                     Text(
                         text = "Single X25519 key protected by your screen lock, reused across vaults.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = palette.onSurfaceVariant,
+                        color = colorScheme.onSurfaceVariant,
                     )
                 }
 
@@ -621,7 +554,6 @@ private fun EnrolledPanel(
                     label = "Device name",
                     value = sharedKey.deviceName.ifBlank { "—" },
                     copyValue = sharedKey.deviceName.takeIf { it.isNotBlank() },
-                    palette = palette,
                     singleLine = true,
                     onCopy = onCopy,
                 )
@@ -630,7 +562,6 @@ private fun EnrolledPanel(
                     label = "Fingerprint",
                     value = fingerprint,
                     copyValue = fingerprint,
-                    palette = palette,
                     onCopy = onCopy,
                 )
 
@@ -638,82 +569,17 @@ private fun EnrolledPanel(
                     label = "Public key (age X25519)",
                     value = sharedKey.publicKey,
                     copyValue = sharedKey.publicKey,
-                    palette = palette,
                     onCopy = onCopy,
                 )
             }
         }
 
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = palette.surfaceContainer,
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    EnrollmentGlyph(
-                        icon = EnrollmentIcon.Terminal,
-                        tint = palette.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Text(
-                        text = "Register on your vault server",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = palette.onSurface,
-                    )
-                }
-
-                Text(
-                    text = "Run on any vault host to authorize this device.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.onSurfaceVariant,
-                )
-
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    color = palette.surfaceContainerLowest,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = registerCommandPreview,
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                            color = palette.onSurface,
-                        )
-                        CopyIconButton(
-                            label = "Registration command",
-                            value = registerCommand,
-                            palette = palette,
-                            onCopy = onCopy,
-                        )
-                    }
-                }
-
-                Text(
-                    text = "Compare the fingerprint printed by the server against this screen before confirming.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.onSurfaceVariant,
-                )
-            }
-        }
-
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            HorizontalDivider(color = palette.outlineVariant.copy(alpha = 0.6f))
+            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.6f))
             Text(
                 text = "Resetting removes the AndroidKeyStore key, stored key material, and device name from this phone. Existing paired servers are kept.",
                 style = MaterialTheme.typography.labelSmall,
-                color = palette.onSurfaceVariant,
+                color = colorScheme.onSurfaceVariant,
             )
             Button(
                 onClick = onDelete,
@@ -724,15 +590,15 @@ private fun EnrolledPanel(
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.errorContainer,
-                    contentColor = palette.onErrorContainer,
+                    containerColor = colorScheme.errorContainer,
+                    contentColor = colorScheme.onErrorContainer,
                 ),
             ) {
                 if (isDeleting) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp,
-                        color = palette.onErrorContainer,
+                        color = colorScheme.onErrorContainer,
                     )
                 } else {
                     EnrollmentGlyph(
@@ -756,14 +622,14 @@ private fun IdentityFieldRow(
     label: String,
     value: String,
     copyValue: String?,
-    palette: EnrollmentPalette,
     singleLine: Boolean = false,
     onCopy: (label: String, value: String) -> Unit,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        color = palette.surfaceContainerLowest,
+        color = colorScheme.surfaceContainerLowest,
     ) {
         Row(
             modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
@@ -779,13 +645,13 @@ private fun IdentityFieldRow(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = palette.onSurfaceVariant,
+                    color = colorScheme.onSurfaceVariant,
                 )
                 Text(
                     text = value,
                     style = (if (singleLine) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall)
                         .copy(fontFamily = FontFamily.Monospace),
-                    color = palette.onSurface,
+                    color = colorScheme.onSurface,
                     maxLines = if (singleLine) 1 else Int.MAX_VALUE,
                     overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip,
                 )
@@ -794,7 +660,6 @@ private fun IdentityFieldRow(
                 CopyIconButton(
                     label = label,
                     value = copyValue,
-                    palette = palette,
                     onCopy = onCopy,
                 )
             }
@@ -806,9 +671,9 @@ private fun IdentityFieldRow(
 private fun CopyIconButton(
     label: String,
     value: String,
-    palette: EnrollmentPalette,
     onCopy: (label: String, value: String) -> Unit,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     var copied by remember { mutableStateOf(false) }
 
     LaunchedEffect(copied) {
@@ -831,12 +696,12 @@ private fun CopyIconButton(
             modifier = Modifier
                 .size(36.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(if (copied) palette.secondaryContainer else palette.surfaceContainerHigh),
+                .background(if (copied) colorScheme.secondaryContainer else colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center,
         ) {
             EnrollmentGlyph(
                 icon = if (copied) EnrollmentIcon.Check else EnrollmentIcon.Copy,
-                tint = if (copied) palette.onSecondaryContainer else palette.onSurfaceVariant,
+                tint = if (copied) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
             )
         }
@@ -918,23 +783,6 @@ private fun EnrollmentGlyph(
                     drawPath(check, tint, style = stroke)
                 }
 
-                EnrollmentIcon.Terminal -> {
-                    drawRoundRect(
-                        color = tint,
-                        topLeft = Offset(3f, 4.5f),
-                        size = Size(18f, 15f),
-                        cornerRadius = CornerRadius(2.5f, 2.5f),
-                        style = stroke,
-                    )
-                    val chevron = Path().apply {
-                        moveTo(7f, 9.5f)
-                        lineTo(10.5f, 12f)
-                        lineTo(7f, 14.5f)
-                    }
-                    drawPath(chevron, tint, style = stroke)
-                    drawLine(tint, Offset(12.5f, 14.5f), Offset(17f, 14.5f), strokeWidth = 1.9f, cap = StrokeCap.Round)
-                }
-
                 EnrollmentIcon.Delete -> {
                     drawLine(tint, Offset(4.5f, 7f), Offset(19.5f, 7f), strokeWidth = 1.9f, cap = StrokeCap.Round)
                     drawLine(tint, Offset(9f, 4.5f), Offset(15f, 4.5f), strokeWidth = 1.9f, cap = StrokeCap.Round)
@@ -959,7 +807,7 @@ private const val PREVIEW_PUBLIC_KEY =
 @Preview(name = "Enrollment Setup", showBackground = true, widthDp = 390)
 @Composable
 private fun EnrollmentSetupPreview() {
-    MaterialTheme {
+    KeyApproveTheme(darkTheme = false) {
         EnrollmentContent(
             state = EnrollmentUiState(
                 isLoadingSharedKey = false,
@@ -978,7 +826,7 @@ private fun EnrollmentSetupPreview() {
 @Preview(name = "Enrollment Setup (Software-only)", showBackground = true, widthDp = 390)
 @Composable
 private fun EnrollmentSetupSoftwarePreview() {
-    MaterialTheme {
+    KeyApproveTheme(darkTheme = false) {
         EnrollmentContent(
             state = EnrollmentUiState(
                 deviceName = "pixel-9-pro",
@@ -998,7 +846,7 @@ private fun EnrollmentSetupSoftwarePreview() {
 @Preview(name = "Enrollment Enrolled", showBackground = true, widthDp = 390, heightDp = 920)
 @Composable
 private fun EnrollmentEnrolledPreview() {
-    MaterialTheme {
+    KeyApproveTheme(darkTheme = false) {
         EnrollmentContent(
             state = EnrollmentUiState(
                 sharedKey = SharedKey(
@@ -1028,7 +876,7 @@ private fun EnrollmentEnrolledPreview() {
 )
 @Composable
 private fun EnrollmentEnrolledDarkPreview() {
-    MaterialTheme {
+    KeyApproveTheme(darkTheme = true) {
         EnrollmentContent(
             state = EnrollmentUiState(
                 sharedKey = SharedKey(
