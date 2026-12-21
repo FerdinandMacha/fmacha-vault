@@ -2,8 +2,8 @@ package com.fmacha.keyapprove.ui
 
 import android.content.res.Configuration
 import android.view.WindowManager
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +30,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -43,20 +44,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -65,17 +59,18 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fmacha.keyapprove.R
 import com.fmacha.keyapprove.keys.PinGatedKeyVault
 import com.fmacha.keyapprove.pairing.scan.PairingQrScanner
 import com.fmacha.keyapprove.ui.theme.KeyApproveTheme
 
-private enum class ApprovalIcon {
-    QrScanner,
-    Search,
-    Error,
-    Fingerprint,
-    CheckCircle,
-    Block,
+private enum class ApprovalIcon(@DrawableRes val resId: Int) {
+    QrScanner(R.drawable.ic_qr_code_scanner),
+    Search(R.drawable.ic_search),
+    Error(R.drawable.ic_error),
+    Fingerprint(R.drawable.ic_fingerprint),
+    CheckCircle(R.drawable.ic_check_circle),
+    Block(R.drawable.ic_block),
 }
 
 internal class ApprovalActions(
@@ -154,7 +149,7 @@ internal fun ApprovalContent(
     ) {
         Text(
             "Unlock request",
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.headlineSmall,
             color = colorScheme.onSurface,
         )
 
@@ -267,10 +262,7 @@ private fun EntryPanel(
                 icon = ApprovalIcon.Search,
                 onClick = actions.onFindRequest,
                 enabled = state.canFindRequest,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colorScheme.secondaryContainer,
-                    contentColor = colorScheme.onSecondaryContainer,
-                ),
+                colors = filledButtonColors(colorScheme.secondaryContainer, colorScheme.onSecondaryContainer),
             )
         }
     }
@@ -322,10 +314,7 @@ private fun ReadyPanel(
                 )
                 Text(
                     review.fingerprint,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
+                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace),
                     color = colorScheme.onSurface,
                 )
                 Text(
@@ -355,10 +344,7 @@ private fun ReadyPanel(
         text = "Deny",
         icon = null,
         onClick = actions.onDeny,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = colorScheme.surfaceContainerHigh,
-            contentColor = colorScheme.onSurface,
-        ),
+        colors = filledButtonColors(colorScheme.surfaceContainerHigh, colorScheme.onSurface),
     )
 }
 
@@ -499,7 +485,7 @@ private fun OutcomeCard(
             }
             Text(
                 title,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleLarge,
                 color = colorScheme.onSurface,
             )
             Text(
@@ -564,10 +550,19 @@ private fun ApprovalCard(
 private fun CardTitle(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+        style = MaterialTheme.typography.titleLarge,
         color = MaterialTheme.colorScheme.onSurface,
     )
 }
+
+@Composable
+private fun filledButtonColors(container: Color, content: Color): ButtonColors =
+    ButtonDefaults.buttonColors(
+        containerColor = container,
+        contentColor = content,
+        disabledContainerColor = container.copy(alpha = 0.45f),
+        disabledContentColor = content.copy(alpha = 0.45f),
+    )
 
 @Composable
 private fun ActionButton(
@@ -575,14 +570,17 @@ private fun ActionButton(
     icon: ApprovalIcon?,
     onClick: () -> Unit,
     enabled: Boolean = true,
-    colors: ButtonColors = ButtonDefaults.buttonColors(),
+    colors: ButtonColors = filledButtonColors(
+        MaterialTheme.colorScheme.primary,
+        MaterialTheme.colorScheme.onPrimary,
+    ),
 ) {
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(12.dp),
         colors = colors,
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         if (icon != null) {
@@ -599,63 +597,12 @@ private fun ApprovalGlyph(
     tint: Color,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier = modifier) {
-        withTransform({ scale(size.width / 24f, size.height / 24f, Offset.Zero) }) {
-            val stroke = Stroke(width = 1.9f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            when (icon) {
-                ApprovalIcon.QrScanner -> {
-                    val corners = Path().apply {
-                        moveTo(4f, 8f); lineTo(4f, 4f); lineTo(8f, 4f)
-                        moveTo(16f, 4f); lineTo(20f, 4f); lineTo(20f, 8f)
-                        moveTo(4f, 16f); lineTo(4f, 20f); lineTo(8f, 20f)
-                        moveTo(16f, 20f); lineTo(20f, 20f); lineTo(20f, 16f)
-                    }
-                    drawPath(corners, tint, style = stroke)
-                    drawLine(tint, Offset(7.5f, 12f), Offset(16.5f, 12f), strokeWidth = 1.9f, cap = StrokeCap.Round)
-                }
-
-                ApprovalIcon.Search -> {
-                    drawCircle(tint, radius = 5.5f, center = Offset(10.5f, 10.5f), style = stroke)
-                    drawLine(tint, Offset(14.5f, 14.5f), Offset(20f, 20f), strokeWidth = 1.9f, cap = StrokeCap.Round)
-                }
-
-                ApprovalIcon.Error -> {
-                    drawCircle(tint, radius = 9.2f, center = Offset(12f, 12f), style = stroke)
-                    drawLine(tint, Offset(12f, 7.5f), Offset(12f, 13f), strokeWidth = 1.9f, cap = StrokeCap.Round)
-                    drawCircle(tint, radius = 1f, center = Offset(12f, 16.3f))
-                }
-
-                ApprovalIcon.Fingerprint -> {
-                    drawArc(
-                        color = tint, startAngle = 150f, sweepAngle = 240f, useCenter = false,
-                        topLeft = Offset(4f, 3f), size = Size(16f, 16f), style = stroke,
-                    )
-                    drawArc(
-                        color = tint, startAngle = 150f, sweepAngle = 240f, useCenter = false,
-                        topLeft = Offset(7f, 6f), size = Size(10f, 10f), style = stroke,
-                    )
-                    drawLine(tint, Offset(12f, 11f), Offset(12f, 20f), strokeWidth = 1.9f, cap = StrokeCap.Round)
-                    drawLine(tint, Offset(5.1f, 15f), Offset(5.1f, 19f), strokeWidth = 1.9f, cap = StrokeCap.Round)
-                    drawLine(tint, Offset(18.9f, 15f), Offset(18.9f, 19f), strokeWidth = 1.9f, cap = StrokeCap.Round)
-                }
-
-                ApprovalIcon.CheckCircle -> {
-                    drawCircle(tint, radius = 9.2f, center = Offset(12f, 12f), style = stroke)
-                    val check = Path().apply {
-                        moveTo(8f, 12.2f)
-                        lineTo(10.8f, 15f)
-                        lineTo(16f, 9.5f)
-                    }
-                    drawPath(check, tint, style = stroke)
-                }
-
-                ApprovalIcon.Block -> {
-                    drawCircle(tint, radius = 9.2f, center = Offset(12f, 12f), style = stroke)
-                    drawLine(tint, Offset(5.5f, 5.5f), Offset(18.5f, 18.5f), strokeWidth = 1.9f, cap = StrokeCap.Round)
-                }
-            }
-        }
-    }
+    Icon(
+        painter = painterResource(icon.resId),
+        contentDescription = null,
+        tint = tint,
+        modifier = modifier,
+    )
 }
 
 // ---- Previews
