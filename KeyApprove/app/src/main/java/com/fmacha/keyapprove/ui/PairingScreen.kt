@@ -3,351 +3,228 @@ package com.fmacha.keyapprove.ui
 import android.content.res.Configuration
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.fmacha.keyapprove.KeyStoreStatus
-import com.fmacha.keyapprove.keys.SecurityLevel
+import com.fmacha.keyapprove.R
 import com.fmacha.keyapprove.pairing.PairingConfig
 import com.fmacha.keyapprove.pairing.scan.PairingQrScanner
-import com.fmacha.keyapprove.repository.SharedKey
 import com.fmacha.keyapprove.ui.theme.KeyApproveTheme
+
+private const val MASKED_TOPIC = "••••••••••••••••••••••"
 
 @Composable
 fun PairingScreen(
     viewModel: PairingViewModel,
-    keyStoreStatus: KeyStoreStatus,
     enrollmentState: EnrollmentUiState,
     onGoToEnrollment: () -> Unit,
     modifier: Modifier = Modifier,
     isActive: Boolean = true,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-
     val enrolledDeviceName = enrollmentState.sharedKey?.deviceName?.takeIf { it.isNotEmpty() }
 
     LaunchedEffect(isActive) {
         if (!isActive) viewModel.onScreenInactive()
     }
 
-    val configPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            viewModel.onConfigFileSelected(uri, enrolledDeviceName)
-        }
+    val configPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.onConfigFileSelected(uri, enrolledDeviceName)
     }
 
     PairingContent(
         state = state,
-        keyStoreStatus = keyStoreStatus,
-        enrollmentState = enrollmentState,
+        keyEnrolled = enrolledDeviceName != null,
+        keyLoading = enrollmentState.isLoadingSharedKey,
+        scanner = {
+            PairingQrScanner(
+                onScannedText = { text -> viewModel.onQrScanned(text, enrolledDeviceName) },
+                onFailure = viewModel::onScanFailure,
+                onCancel = viewModel::onScanCancelled,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        modifier = modifier,
         onGoToEnrollment = onGoToEnrollment,
         onScanRequested = viewModel::onScanRequested,
-        onScanCancelled = viewModel::onScanCancelled,
-        onScanFailure = viewModel::onScanFailure,
-        onQrScanned = { text ->
-            viewModel.onQrScanned(text, enrolledDeviceName)
-        },
-        onImportRequested = {
-            configPicker.launch(arrayOf("*/*"))
-        },
+        onImportRequested = { configPicker.launch(arrayOf("*/*")) },
         onDeletePairing = viewModel::onDeletePairing,
-        onUseEnrolledDeviceName = viewModel::onUseEnrolledDeviceName,
-        modifier = modifier,
     )
 }
 
 @Composable
 internal fun PairingContent(
     state: PairingUiState,
-    keyStoreStatus: KeyStoreStatus,
-    enrollmentState: EnrollmentUiState,
+    keyEnrolled: Boolean,
+    keyLoading: Boolean,
+    scanner: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
     onGoToEnrollment: () -> Unit = {},
     onScanRequested: () -> Unit = {},
-    onScanCancelled: () -> Unit = {},
-    onScanFailure: () -> Unit = {},
-    onQrScanned: (String) -> Unit = {},
     onImportRequested: () -> Unit = {},
     onDeletePairing: (String) -> Unit = {},
-    onUseEnrolledDeviceName: (String, String) -> Unit = { _, _ -> },
-    modifier: Modifier = Modifier,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     var revealedTopics by remember { mutableStateOf<Set<String>>(emptySet()) }
-
-    val enrolledDeviceName = enrollmentState.sharedKey?.deviceName?.takeIf { it.isNotEmpty() }
-    val keyEnrolled = enrolledDeviceName != null
-    val keyStoreSupported = keyStoreStatus is KeyStoreStatus.Available
-    val canPair = keyStoreSupported &&
-            keyEnrolled &&
-            !state.isLoadingPairings &&
-            !state.isImporting
+    val canPair = keyEnrolled && !state.isLoadingPairings && !state.isImporting
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(colorScheme.surface)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        PairingSectionHeader(
+        PairingOverview(
+            serverCount = if (state.isLoadingPairings) null else state.pairings.size,
             keyEnrolled = keyEnrolled,
-            keyStoreSupported = keyStoreSupported,
-            pairingCount = state.pairings.size,
-            keyStoreStatus = keyStoreStatus,
+            keyLoading = keyLoading,
         )
 
-        if (!keyEnrolled) {
-            EnrollmentPrerequisiteAlert(onGoToEnrollment = onGoToEnrollment)
+        if (!keyLoading && !keyEnrolled) {
+            EnrollmentPrerequisiteAlert(onGoToEnrollment)
         }
 
         if (state.isScanning) {
-            PairingQrScanner(
-                onScannedText = onQrScanned,
-                onFailure = onScanFailure,
-                onCancel = onScanCancelled,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(
-                    onClick = onScanRequested,
-                    enabled = canPair,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Scan pairing QR")
-                }
-
-                OutlinedButton(
-                    onClick = onImportRequested,
-                    enabled = canPair,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(if (state.isImporting) "Importing…" else "Import unlock.conf")
-                }
+            AppCard(color = colorScheme.surfaceContainerLow) {
+                CardTitle("Scan pairing QR")
+                scanner()
             }
+        } else {
+            ActionButton(
+                text = "Scan pairing QR",
+                icon = R.drawable.ic_qr_code_scanner,
+                onClick = onScanRequested,
+                enabled = canPair,
+            )
+            ActionButton(
+                text = if (state.isImporting) "Importing…" else "Import unlock.conf",
+                icon = R.drawable.ic_upload_file,
+                onClick = onImportRequested,
+                enabled = canPair,
+                colors = filledButtonColors(colorScheme.secondaryContainer, colorScheme.onSecondaryContainer),
+            )
         }
 
-        when {
-            state.isLoadingPairings || enrollmentState.isLoadingSharedKey -> {
-                Text("Loading…")
-            }
+        state.status?.let { SuccessBanner(it) }
+        state.error?.let { ErrorBanner(it) }
 
-            state.pairings.isEmpty() -> {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text("No servers paired yet")
-                        Text(
-                            "Scan a pairing QR code or import an unlock.conf file containing " +
-                                    "the server's transport URL, topic, and host label."
+        when {
+            state.isLoadingPairings || keyLoading -> BusyCard("Loading…")
+
+            state.pairings.isEmpty() -> CenteredMessageCard(
+                icon = R.drawable.ic_link_off,
+                iconBackground = colorScheme.surfaceContainerHigh,
+                iconTint = colorScheme.onSurfaceVariant,
+                title = "No servers paired yet",
+                message = "Scan a pairing QR code or import an unlock.conf file containing " +
+                        "the server’s transport URL, topic, and host label.",
+            )
+
+            else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                state.pairings.forEach { config ->
+                    key(config.hostLabel) {
+                        PairedServerCard(
+                            config = config,
+                            topicVisible = config.hostLabel in revealedTopics,
+                            enabled = config.hostLabel !in state.updatingPairings,
+                            onToggleTopic = {
+                                revealedTopics = if (config.hostLabel in revealedTopics) {
+                                    revealedTopics - config.hostLabel
+                                } else {
+                                    revealedTopics + config.hostLabel
+                                }
+                            },
+                            onDelete = { onDeletePairing(config.hostLabel) },
                         )
                     }
                 }
             }
-
-            else -> {
-                state.pairings.forEach { config ->
-                    val topicIsVisible = config.hostLabel in revealedTopics
-                    val isUpdating = config.hostLabel in state.updatingPairings
-
-                    PairedServerCard(
-                        config = config,
-                        topicVisible = topicIsVisible,
-                        isUpdating = isUpdating,
-                        enrolledDeviceName = enrolledDeviceName,
-                        onToggleTopic = {
-                            revealedTopics = if (topicIsVisible) {
-                                revealedTopics - config.hostLabel
-                            } else {
-                                revealedTopics + config.hostLabel
-                            }
-                        },
-                        onDelete = { onDeletePairing(config.hostLabel) },
-                        onUseEnrolledDeviceName = { deviceName ->
-                            onUseEnrolledDeviceName(config.hostLabel, deviceName)
-                        },
-                    )
-                }
-            }
         }
-
-        state.status?.let { Text(it) }
-
-        state.error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error)
-        }
-
-        Spacer(Modifier.height(8.dp))
     }
 }
 
+// ---- Overview and prerequisite
+
 @Composable
-private fun PairingSectionHeader(
-    keyEnrolled: Boolean,
-    keyStoreSupported: Boolean,
-    pairingCount: Int,
-    keyStoreStatus: KeyStoreStatus,
-) {
+private fun PairingOverview(serverCount: Int?, keyEnrolled: Boolean, keyLoading: Boolean) {
     val colorScheme = MaterialTheme.colorScheme
-    Column(
+    Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = "Paired servers",
-                style = MaterialTheme.typography.headlineMedium,
+                "Paired servers",
+                style = MaterialTheme.typography.headlineSmall,
+                color = colorScheme.onSurface,
+                modifier = Modifier.alignByBaseline(),
             )
-            if (keyEnrolled) {
-                Surface(
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                    shape = RoundedCornerShape(20.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Canvas(
-                            modifier = Modifier.size(16.dp),
-                        ) {
-                            drawCircle(
-                                color = colorScheme.onTertiaryContainer,
-                                radius = size.minDimension / 2,
-                            )
-                            drawPath(
-                                Path().apply {
-                                    addOval(
-                                        Rect(-8f, -8f, 8f, 8f)
-                                    )
-                                },
-                                color = colorScheme.tertiaryContainer,
-                                style = Stroke(width = 2f),
-                            )
-                        }
-                        Text(
-                            text = "Key enrolled",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                            ),
-                        )
-                    }
-                }
-            } else {
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    shape = RoundedCornerShape(20.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Canvas(
-                            modifier = Modifier.size(16.dp),
-                        ) {
-                            drawCircle(
-                                color = colorScheme.onErrorContainer,
-                                radius = size.minDimension / 2,
-                            )
-                            drawPath(
-                                Path().apply {
-                                    moveTo(-6f, -3f)
-                                    lineTo(0f, 3f)
-                                    lineTo(6f, -3f)
-                                },
-                                color = colorScheme.errorContainer,
-                                style = Stroke(width = 2f, cap = StrokeCap.Round),
-                            )
-                        }
-                        Text(
-                            text = "Key not enrolled",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                            ),
-                        )
-                    }
-                }
+            if (serverCount != null) {
+                Text(
+                    if (serverCount == 1) "1 server" else "$serverCount servers",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.alignByBaseline(),
+                )
             }
         }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Device key store",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
+        if (!keyLoading) {
+            if (keyEnrolled) {
+                StatusBadge(
+                    label = "Key enrolled",
+                    icon = R.drawable.ic_verified_user,
+                    container = colorScheme.tertiaryContainer,
+                    content = colorScheme.onTertiaryContainer,
                 )
-                Text(
-                    text = when (keyStoreStatus) {
-                        is KeyStoreStatus.Available -> "Supported: true"
-                        KeyStoreStatus.Checking -> "Checking…"
-                        KeyStoreStatus.ScreenLockRequired -> "Screen lock required"
-                        is KeyStoreStatus.Unavailable -> "Unavailable"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
+            } else {
+                StatusBadge(
+                    label = "Key not enrolled",
+                    icon = R.drawable.ic_key_off,
+                    container = colorScheme.errorContainer,
+                    content = colorScheme.onErrorContainer,
                 )
             }
-            Text(
-                text = if (pairingCount == 1) "1 server" else "$pairingCount servers",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
-            )
         }
     }
 }
@@ -356,371 +233,286 @@ private fun PairingSectionHeader(
 private fun EnrollmentPrerequisiteAlert(onGoToEnrollment: () -> Unit) {
     val colorScheme = MaterialTheme.colorScheme
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
         color = colorScheme.secondaryContainer,
-        shape = RoundedCornerShape(12.dp),
+        contentColor = colorScheme.onSecondaryContainer,
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.Top,
             ) {
-                Canvas(
-                    modifier = Modifier.size(20.dp).align(Alignment.Top),
-                ) {
-                    drawCircle(
-                        color = colorScheme.onSecondaryContainer,
-                        radius = size.minDimension / 2,
-                    )
-                    drawPath(
-                        Path().apply {
-                            moveTo(0f, -7f)
-                            lineTo(0f, 7f)
-                            moveTo(-7f, 0f)
-                            lineTo(7f, 0f)
-                        },
-                        color = colorScheme.secondaryContainer,
-                        style = Stroke(width = 2f, cap = StrokeCap.Round),
-                    )
-                }
-                Column(
-                    modifier = Modifier.weight(1f).padding(start = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
+                AppGlyph(
+                    R.drawable.ic_key,
+                    colorScheme.onSecondaryContainer,
+                    Modifier
+                        .padding(top = 2.dp)
+                        .size(20.dp),
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Enroll your device key first", style = MaterialTheme.typography.labelLarge)
                     Text(
-                        text = "Enroll your device key first",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.Medium,
-                        ),
-                    )
-                    Text(
-                        text = "Generate a device key on the Enrollment tab before pairing a vault server.",
+                        "Generate an X25519 key on the Enrollment tab before pairing a vault server.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             }
             Button(
                 onClick = onGoToEnrollment,
-                enabled = true,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colorScheme.primary,
-                    contentColor = colorScheme.onPrimary,
-                ),
+                shape = RoundedCornerShape(12.dp),
+                colors = filledButtonColors(colorScheme.primary, colorScheme.onPrimary),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                Text("Go to Enrollment")
+                Text("Go to Enrollment", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.width(4.dp))
+                AppGlyph(R.drawable.ic_arrow_forward, LocalContentColor.current, Modifier.size(18.dp))
             }
         }
     }
 }
+
+// ---- Server card
 
 @Composable
 private fun PairedServerCard(
     config: PairingConfig,
     topicVisible: Boolean,
-    isUpdating: Boolean,
-    enrolledDeviceName: String?,
+    enabled: Boolean,
     onToggleTopic: () -> Unit,
     onDelete: () -> Unit,
-    onUseEnrolledDeviceName: (String) -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    val monoSmall = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
+
+    AppCard(color = colorScheme.surfaceContainerLow) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    shape = RoundedCornerShape(8.dp),
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Canvas(
-                        modifier = Modifier.size(36.dp),
-                    ) {
-                        drawRoundRect(
-                            color = colorScheme.onSecondaryContainer,
-                            topLeft = Offset(4.5f, 4f),
-                            size = Size(15f, 6f),
-                            cornerRadius = CornerRadius(1f, 1f),
-                            style = Stroke(width = 1.8f),
-                        )
-                        drawRoundRect(
-                            color = colorScheme.onSecondaryContainer,
-                            topLeft = Offset(4.5f, 14f),
-                            size = Size(15f, 6f),
-                            cornerRadius = CornerRadius(1f, 1f),
-                            style = Stroke(width = 1.8f),
-                        )
-                        drawCircle(
-                            color = colorScheme.onSecondaryContainer,
-                            radius = 0.8f,
-                            center = Offset(7.5f, 7f),
-                        )
-                        drawCircle(
-                            color = colorScheme.onSecondaryContainer,
-                            radius = 0.8f,
-                            center = Offset(7.5f, 17f),
-                        )
-                        drawLine(
-                            color = colorScheme.onSecondaryContainer,
-                            start = Offset(10f, 7f),
-                            end = Offset(17f, 7f),
-                            strokeWidth = 1.3f,
-                        )
-                        drawLine(
-                            color = colorScheme.onSecondaryContainer,
-                            start = Offset(10f, 17f),
-                            end = Offset(17f, 17f),
-                            strokeWidth = 1.3f,
-                        )
-                    }
+                    AppGlyph(R.drawable.ic_dns, colorScheme.onSecondaryContainer, Modifier.size(20.dp))
                 }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        config.hostLabel,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        config.ntfy,
+                        style = monoSmall,
+                        color = colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            SquareIconButton(
+                icon = R.drawable.ic_delete,
+                contentDescription = "Remove ${config.hostLabel}",
+                enabled = enabled,
+                onClick = onDelete,
+            )
+        }
 
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = colorScheme.surfaceContainerLowest,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier.padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = config.hostLabel,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
+                        "ntfy topic",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = config.ntfy,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                        maxLines = 1,
+                        if (topicVisible) config.topic else MASKED_TOPIC,
+                        style = monoSmall,
+                        color = colorScheme.onSurface,
                     )
                 }
-
-                Surface(
+                Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(8.dp))
+                        .background(colorScheme.surfaceContainerHigh)
                         .clickable(
-                            enabled = !isUpdating,
-                            onClick = onDelete,
-                        ),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shape = RoundedCornerShape(8.dp),
-                ) {
-                    Canvas(
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        val stroke = Stroke(width = 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                        drawPath(
-                            Path().apply {
-                                moveTo(6f, 6f)
-                                lineTo(18f, 18f)
-                                moveTo(18f, 6f)
-                                lineTo(6f, 18f)
-                            },
-                            color = colorScheme.onSurfaceVariant,
-                            style = stroke,
+                            enabled = enabled,
+                            role = Role.Button,
+                            onClickLabel = (if (topicVisible) "Hide" else "Show") + " topic for ${config.hostLabel}",
+                            onClick = onToggleTopic,
                         )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = "ntfy topic",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                )
-                Text(
-                    text = if (topicVisible) config.topic else "••••••••••••••••••••••",
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                )
-                Spacer(modifier = Modifier.weight(1f))
-            }
-
-            if (config.deviceName == null) {
-                Text(
-                    "Device name missing. Approval will fail for this pairing.",
-                    color = MaterialTheme.colorScheme.error,
-                )
-
-                if (enrolledDeviceName != null) {
-                    Button(
-                        onClick = { onUseEnrolledDeviceName(enrolledDeviceName) },
-                        enabled = !isUpdating,
-                    ) {
-                        Text("Use enrolled device name")
-                    }
-                }
-            } else {
-                Text("Device: ${config.deviceName}")
-            }
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                TextButton(
-                    onClick = onToggleTopic,
-                    enabled = !isUpdating,
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(if (topicVisible) "Hide topic" else "Show topic")
-                }
-
-                TextButton(
-                    onClick = onDelete,
-                    enabled = !isUpdating,
-                ) {
-                    Text(if (isUpdating) "Working…" else "Remove pairing")
+                    Text(
+                        if (topicVisible) "Hide" else "Show",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
     }
 }
 
-private val previewSharedKey = SharedKey(
-    publicKey = "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p",
-    securityLevel = SecurityLevel.TRUSTED_ENVIRONMENT,
-    deviceName = "pixel-9-pro",
-)
+@Composable
+private fun SquareIconButton(
+    @DrawableRes icon: Int,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .size(36.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(colorScheme.surfaceContainerHigh)
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClickLabel = contentDescription,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        AppGlyph(
+            icon = icon,
+            tint = colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.45f),
+            modifier = Modifier.size(18.dp),
+            contentDescription = contentDescription,
+        )
+    }
+}
 
-private fun previewEnrollmentState(sharedKey: SharedKey?): EnrollmentUiState = EnrollmentUiState(
-    sharedKey = sharedKey,
-    deviceName = sharedKey?.deviceName.orEmpty(),
-    isLoadingSharedKey = false,
-    isProbingSecurityLevel = false,
-    detectedSecurityLevel = sharedKey?.securityLevel ?: SecurityLevel.TRUSTED_ENVIRONMENT,
-)
+// ---- Previews
 
-private fun previewPairings(): List<PairingConfig> = listOf(
+private val previewServers = listOf(
     PairingConfig(
         ntfy = "https://ntfy.fmacha.dev",
-        topic = "fmacha-vault-topic-0001",
+        topic = "ka-fedora-7f92c81a4e0b",
         hostLabel = "fedora-vault-01",
-        deviceName = "pixel-9-pro",
     ),
     PairingConfig(
         ntfy = "https://ntfy.sh",
-        topic = "fmacha-vault-topic-0002",
+        topic = "ka-backup-39d1a04f8c22",
         hostLabel = "prod-backup-02",
-        deviceName = null,
     ),
 )
 
-@Preview(name = "Pairing Not Enrolled", showBackground = true, widthDp = 390)
 @Composable
-private fun PairingNotEnrolledPreview() {
-    KeyApproveTheme(darkTheme = false) {
+private fun PairingPreview(
+    state: PairingUiState,
+    keyEnrolled: Boolean = true,
+    keyLoading: Boolean = false,
+    darkTheme: Boolean = false,
+) {
+    KeyApproveTheme(darkTheme = darkTheme) {
         PairingContent(
-            state = PairingUiState(
-                isLoadingPairings = false,
-            ),
-            keyStoreStatus = KeyStoreStatus.Available(SecurityLevel.TRUSTED_ENVIRONMENT),
-            enrollmentState = previewEnrollmentState(null),
+            state = state,
+            keyEnrolled = keyEnrolled,
+            keyLoading = keyLoading,
+            scanner = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(240.dp)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    contentAlignment = Alignment.Center,
+                ) { Text("Camera preview") }
+            },
         )
     }
 }
 
-@Preview(name = "Pairing Enrolled Empty", showBackground = true, widthDp = 390)
+@Preview(name = "Pairing - Paired servers", showBackground = true, widthDp = 390, heightDp = 800)
 @Composable
-private fun PairingEnrolledEmptyPreview() {
-    KeyApproveTheme(darkTheme = false) {
-        PairingContent(
-            state = PairingUiState(
-                isLoadingPairings = false,
-            ),
-            keyStoreStatus = KeyStoreStatus.Available(SecurityLevel.TRUSTED_ENVIRONMENT),
-            enrollmentState = previewEnrollmentState(previewSharedKey),
-        )
-    }
-}
+private fun PairingPairedPreview() = PairingPreview(
+    PairingUiState(pairings = previewServers, isLoadingPairings = false),
+)
 
-@Preview(name = "Pairing Enrolled With Servers", showBackground = true, widthDp = 390, heightDp = 900)
+@Preview(name = "Pairing - Empty", showBackground = true, widthDp = 390, heightDp = 700)
 @Composable
-private fun PairingEnrolledWithServersPreview() {
-    KeyApproveTheme(darkTheme = false) {
-        PairingContent(
-            state = PairingUiState(
-                pairings = previewPairings(),
-                isLoadingPairings = false,
-                status = "Paired with fedora-vault-01.",
-            ),
-            keyStoreStatus = KeyStoreStatus.Available(SecurityLevel.TRUSTED_ENVIRONMENT),
-            enrollmentState = previewEnrollmentState(previewSharedKey),
-        )
-    }
-}
+private fun PairingEmptyPreview() = PairingPreview(PairingUiState(isLoadingPairings = false))
 
-@Preview(name = "Pairing Loading", showBackground = true, widthDp = 390)
+@Preview(name = "Pairing - Key not enrolled", showBackground = true, widthDp = 390, heightDp = 860)
 @Composable
-private fun PairingLoadingPreview() {
-    KeyApproveTheme(darkTheme = false) {
-        PairingContent(
-            state = PairingUiState(
-                isLoadingPairings = true,
-            ),
-            keyStoreStatus = KeyStoreStatus.Checking,
-            enrollmentState = previewEnrollmentState(null),
-        )
-    }
-}
+private fun PairingNoKeyPreview() = PairingPreview(
+    PairingUiState(isLoadingPairings = false),
+    keyEnrolled = false,
+)
 
-@Preview(name = "Pairing Error", showBackground = true, widthDp = 390)
+@Preview(name = "Pairing - Loading", showBackground = true, widthDp = 390)
 @Composable
-private fun PairingErrorPreview() {
-    KeyApproveTheme(darkTheme = false) {
-        PairingContent(
-            state = PairingUiState(
-                isLoadingPairings = false,
-                error = "Could not read the saved pairings.",
-            ),
-            keyStoreStatus = KeyStoreStatus.Available(SecurityLevel.TRUSTED_ENVIRONMENT),
-            enrollmentState = previewEnrollmentState(previewSharedKey),
-        )
-    }
-}
+private fun PairingLoadingPreview() = PairingPreview(PairingUiState(isLoadingPairings = true))
 
-@Preview(name = "Pairing Screen Lock Required", showBackground = true, widthDp = 390)
+@Preview(name = "Pairing - Scanning", showBackground = true, widthDp = 390, heightDp = 640)
 @Composable
-private fun PairingScreenLockRequiredPreview() {
-    KeyApproveTheme(darkTheme = false) {
-        PairingContent(
-            state = PairingUiState(
-                isLoadingPairings = false,
-            ),
-            keyStoreStatus = KeyStoreStatus.ScreenLockRequired,
-            enrollmentState = previewEnrollmentState(previewSharedKey),
-        )
-    }
-}
+private fun PairingScanningPreview() = PairingPreview(
+    PairingUiState(isLoadingPairings = false, isScanning = true),
+)
+
+@Preview(name = "Pairing - Importing", showBackground = true, widthDp = 390, heightDp = 640)
+@Composable
+private fun PairingImportingPreview() = PairingPreview(
+    PairingUiState(pairings = previewServers, isLoadingPairings = false, isImporting = true),
+)
+
+@Preview(name = "Pairing - Status and error", showBackground = true, widthDp = 390, heightDp = 900)
+@Composable
+private fun PairingMessagesPreview() = PairingPreview(
+    PairingUiState(
+        pairings = previewServers,
+        isLoadingPairings = false,
+        status = "Paired with fedora-vault-01.",
+        error = "A server labelled 'prod-backup-02' is already paired",
+    ),
+)
 
 @Preview(
-    name = "Pairing Enrolled Dark",
+    name = "Pairing - Paired servers (Dark)",
     showBackground = true,
     widthDp = 390,
-    heightDp = 900,
+    heightDp = 800,
     uiMode = Configuration.UI_MODE_NIGHT_YES,
 )
 @Composable
-private fun PairingEnrolledDarkPreview() {
-    KeyApproveTheme(darkTheme = true) {
-        PairingContent(
-            state = PairingUiState(
-                pairings = previewPairings(),
-                isLoadingPairings = false,
-            ),
-            keyStoreStatus = KeyStoreStatus.Available(SecurityLevel.TRUSTED_ENVIRONMENT),
-            enrollmentState = previewEnrollmentState(previewSharedKey),
-        )
-    }
-}
+private fun PairingPairedDarkPreview() = PairingPreview(
+    PairingUiState(pairings = previewServers, isLoadingPairings = false),
+    darkTheme = true,
+)
+
+@Preview(name = "Pairing - Large font", showBackground = true, widthDp = 360, fontScale = 2f)
+@Composable
+private fun PairingLargeFontPreview() = PairingPreview(
+    PairingUiState(pairings = previewServers, isLoadingPairings = false),
+)

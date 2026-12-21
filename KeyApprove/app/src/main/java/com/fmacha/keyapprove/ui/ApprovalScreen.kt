@@ -2,36 +2,24 @@ package com.fmacha.keyapprove.ui
 
 import android.content.res.Configuration
 import android.view.WindowManager
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonColors
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -43,9 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -63,15 +48,6 @@ import com.fmacha.keyapprove.R
 import com.fmacha.keyapprove.keys.PinGatedKeyVault
 import com.fmacha.keyapprove.pairing.scan.PairingQrScanner
 import com.fmacha.keyapprove.ui.theme.KeyApproveTheme
-
-private enum class ApprovalIcon(@DrawableRes val resId: Int) {
-    QrScanner(R.drawable.ic_qr_code_scanner),
-    Search(R.drawable.ic_search),
-    Error(R.drawable.ic_error),
-    Fingerprint(R.drawable.ic_fingerprint),
-    CheckCircle(R.drawable.ic_check_circle),
-    Block(R.drawable.ic_block),
-}
 
 internal class ApprovalActions(
     val onSafeChanged: (String) -> Unit = {},
@@ -158,22 +134,28 @@ internal fun ApprovalContent(
             ApprovalStep.Looking -> BusyCard("Looking for the request…")
             is ApprovalStep.Ready -> ReadyPanel(state, step.review, actions)
             ApprovalStep.Releasing -> BusyCard("Confirm with your screen lock. The reply is sent right after.")
-            is ApprovalStep.Done -> OutcomeCard(
-                icon = ApprovalIcon.CheckCircle,
+            is ApprovalStep.Done -> CenteredMessageCard(
+                icon = R.drawable.ic_check_circle,
                 iconBackground = colorScheme.tertiaryContainer,
                 iconTint = colorScheme.onTertiaryContainer,
                 title = "Approved",
                 message = "Reply sent for ‘${step.safe}’ on ‘${step.server}’.",
-                onNewRequest = actions.onNewRequest,
+                announce = true,
+                action = {
+                    ActionButton(text = "New request", icon = null, onClick = actions.onNewRequest)
+                },
             )
-            is ApprovalStep.Denied -> OutcomeCard(
-                icon = ApprovalIcon.Block,
+            is ApprovalStep.Denied -> CenteredMessageCard(
+                icon = R.drawable.ic_block,
                 iconBackground = colorScheme.surfaceContainerHigh,
                 iconTint = colorScheme.onSurfaceVariant,
                 title = "Request denied",
                 message = "No reply was sent for ‘${step.safe}’ on ‘${step.server}’. " +
                         "The request remains pending until it expires.",
-                onNewRequest = actions.onNewRequest,
+                announce = true,
+                action = {
+                    ActionButton(text = "New request", icon = null, onClick = actions.onNewRequest)
+                },
             )
         }
 
@@ -192,7 +174,7 @@ private fun EntryPanel(
     val colorScheme = MaterialTheme.colorScheme
 
     if (state.isScanning) {
-        ApprovalCard(color = colorScheme.surfaceContainerLow) {
+        AppCard(color = colorScheme.surfaceContainerLow) {
             CardTitle("Scan the unlock QR code")
             Text(
                 "Hold the camera over the QR code that unlock.py printed on the vault terminal.",
@@ -204,11 +186,11 @@ private fun EntryPanel(
     } else {
         ActionButton(
             text = "Scan unlock QR code",
-            icon = ApprovalIcon.QrScanner,
+            icon = R.drawable.ic_qr_code_scanner,
             onClick = actions.onScanRequested,
         )
 
-        ApprovalCard(
+        AppCard(
             color = colorScheme.surfaceContainerLowest,
             border = BorderStroke(1.dp, colorScheme.outlineVariant),
         ) {
@@ -259,7 +241,7 @@ private fun EntryPanel(
             )
             ActionButton(
                 text = "Find request",
-                icon = ApprovalIcon.Search,
+                icon = R.drawable.ic_search,
                 onClick = actions.onFindRequest,
                 enabled = state.canFindRequest,
                 colors = filledButtonColors(colorScheme.secondaryContainer, colorScheme.onSecondaryContainer),
@@ -279,7 +261,7 @@ private fun ReadyPanel(
     val colorScheme = MaterialTheme.colorScheme
     val left = review.expiresAtEpochSeconds - state.nowEpochSeconds
 
-    ApprovalCard(color = colorScheme.surfaceContainerLow) {
+    AppCard(color = colorScheme.surfaceContainerLow) {
         CardTitle("Review request")
         if (left > 0) {
             Text(
@@ -336,7 +318,7 @@ private fun ReadyPanel(
 
     ActionButton(
         text = "Approve (screen lock)",
-        icon = ApprovalIcon.Fingerprint,
+        icon = R.drawable.ic_fingerprint,
         onClick = actions.onApprove,
         enabled = state.canApprove,
     )
@@ -395,7 +377,7 @@ private fun AlertBanner(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.Top,
             ) {
-                ApprovalGlyph(ApprovalIcon.Error, colorScheme.onErrorContainer, Modifier.size(20.dp))
+                AppGlyph(R.drawable.ic_error, colorScheme.onErrorContainer, Modifier.size(20.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("!!! Security alert", style = MaterialTheme.typography.labelLarge)
                     alerts.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
@@ -426,183 +408,6 @@ private fun AlertBanner(
             }
         }
     }
-}
-
-// ---- Looking, Releasing, Done, Denied, errors
-
-@Composable
-private fun BusyCard(text: String) {
-    val colorScheme = MaterialTheme.colorScheme
-    ApprovalCard(color = colorScheme.surfaceContainerLow) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                strokeWidth = 2.dp,
-                color = colorScheme.primary,
-            )
-            Text(
-                text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun OutcomeCard(
-    icon: ApprovalIcon,
-    iconBackground: Color,
-    iconTint: Color,
-    title: String,
-    message: String,
-    onNewRequest: () -> Unit,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = colorScheme.surfaceContainerLow,
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { liveRegion = LiveRegionMode.Polite },
-    ) {
-        Column(
-            modifier = Modifier.padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(iconBackground),
-                contentAlignment = Alignment.Center,
-            ) {
-                ApprovalGlyph(icon, iconTint, Modifier.size(24.dp))
-            }
-            Text(
-                title,
-                style = MaterialTheme.typography.titleLarge,
-                color = colorScheme.onSurface,
-            )
-            Text(
-                message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            ActionButton(text = "New request", icon = null, onClick = onNewRequest)
-        }
-    }
-}
-
-@Composable
-private fun ErrorBanner(message: String) {
-    val colorScheme = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = colorScheme.errorContainer,
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { liveRegion = LiveRegionMode.Polite },
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            ApprovalGlyph(ApprovalIcon.Error, colorScheme.onErrorContainer, Modifier.size(20.dp))
-            Text(
-                message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colorScheme.onErrorContainer,
-            )
-        }
-    }
-}
-
-// ---- Building blocks
-
-@Composable
-private fun ApprovalCard(
-    color: Color,
-    border: BorderStroke? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = color,
-        border = border,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = content,
-        )
-    }
-}
-
-@Composable
-private fun CardTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onSurface,
-    )
-}
-
-@Composable
-private fun filledButtonColors(container: Color, content: Color): ButtonColors =
-    ButtonDefaults.buttonColors(
-        containerColor = container,
-        contentColor = content,
-        disabledContainerColor = container.copy(alpha = 0.45f),
-        disabledContentColor = content.copy(alpha = 0.45f),
-    )
-
-@Composable
-private fun ActionButton(
-    text: String,
-    icon: ApprovalIcon?,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-    colors: ButtonColors = filledButtonColors(
-        MaterialTheme.colorScheme.primary,
-        MaterialTheme.colorScheme.onPrimary,
-    ),
-) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(12.dp),
-        colors = colors,
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        if (icon != null) {
-            ApprovalGlyph(icon, LocalContentColor.current, Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(text, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-@Composable
-private fun ApprovalGlyph(
-    icon: ApprovalIcon,
-    tint: Color,
-    modifier: Modifier = Modifier,
-) {
-    Icon(
-        painter = painterResource(icon.resId),
-        contentDescription = null,
-        tint = tint,
-        modifier = modifier,
-    )
 }
 
 // ---- Previews

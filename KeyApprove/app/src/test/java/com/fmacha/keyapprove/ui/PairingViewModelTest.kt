@@ -56,8 +56,7 @@ class PairingViewModelTest {
 
         try {
             viewModel.uiState.first { !it.isLoadingPairings }
-            viewModel.onDeviceNameChanged(saved.hostLabel, "Phone-One")
-            viewModel.onSaveDeviceName(saved.hostLabel)
+            viewModel.onUseEnrolledDeviceName(saved.hostLabel, "phone-one")
 
             val state = viewModel.uiState.first { it.pairings.single().deviceName == "phone-one" }
             assertEquals("phone-one", state.pairings.single().deviceName)
@@ -185,7 +184,7 @@ class PairingViewModelTest {
         var addGate = CompletableDeferred<Unit>().apply { complete(Unit) }
         var addFailure: Exception? = null
 
-        override suspend fun addConfigText(text: String): PairingConfig {
+        override suspend fun addConfigText(text: String, deviceName: String?): PairingConfig {
             addedConfigs.send(text)
             addGate.await()
             addFailure?.let { throw it }
@@ -193,6 +192,7 @@ class PairingViewModelTest {
                 ntfy = "https://ntfy.example",
                 topic = "topic-123456",
                 hostLabel = "relay",
+                deviceName = deviceName,
             )
         }
 

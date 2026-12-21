@@ -4,23 +4,20 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
@@ -36,6 +33,8 @@ import com.fmacha.keyapprove.pairing.AndroidPairingConfigReader
 import com.fmacha.keyapprove.ui.ApprovalScreen
 import com.fmacha.keyapprove.ui.ApprovalStep
 import com.fmacha.keyapprove.ui.ApprovalViewModel
+import com.fmacha.keyapprove.ui.BusyCard
+import com.fmacha.keyapprove.ui.CenteredMessageCard
 import com.fmacha.keyapprove.ui.EnrollmentScreen
 import com.fmacha.keyapprove.ui.EnrollmentUiState
 import com.fmacha.keyapprove.ui.EnrollmentViewModel
@@ -150,7 +149,6 @@ class MainActivity : FragmentActivity() {
 
                                 AppPages.SERVERS -> PairingScreen(
                                     viewModel = pairingViewModel,
-                                    keyStoreStatus = mainUiState.keyStoreStatus,
                                     enrollmentState = enrollmentState,
                                     onGoToEnrollment = {
                                         coroutineScope.launch {
@@ -244,28 +242,33 @@ private fun KeyVaultInitializationContent(
     status: KeyStoreStatus,
     modifier: Modifier = Modifier,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Column(
-        modifier = modifier.padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        modifier = modifier
+            .background(colorScheme.surface)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         when (status) {
-            KeyStoreStatus.Checking -> {
-                CircularProgressIndicator()
-                Text("Loading secure storage…")
-            }
+            KeyStoreStatus.Checking -> BusyCard("Loading secure storage…")
 
-            KeyStoreStatus.ScreenLockRequired -> {
-                Text("Set a screen lock to use secure storage.")
-            }
+            KeyStoreStatus.ScreenLockRequired -> CenteredMessageCard(
+                icon = R.drawable.ic_error,
+                iconBackground = colorScheme.errorContainer,
+                iconTint = colorScheme.onErrorContainer,
+                title = "Screen lock required",
+                message = "Set a screen lock to use secure storage.",
+            )
 
-            is KeyStoreStatus.Available -> {
-                Text("Secure storage is not ready yet.")
-            }
+            is KeyStoreStatus.Available -> BusyCard("Secure storage is not ready yet.")
 
-            is KeyStoreStatus.Unavailable -> {
-                Text(status.message ?: "Secure storage is unavailable.")
-            }
+            is KeyStoreStatus.Unavailable -> CenteredMessageCard(
+                icon = R.drawable.ic_error,
+                iconBackground = colorScheme.errorContainer,
+                iconTint = colorScheme.onErrorContainer,
+                title = "Secure storage unavailable",
+                message = status.message ?: "Secure storage is unavailable.",
+            )
         }
     }
 }

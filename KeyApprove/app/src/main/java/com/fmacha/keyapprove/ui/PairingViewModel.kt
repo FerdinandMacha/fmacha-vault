@@ -126,7 +126,7 @@ class PairingViewModel(
         }
     }
 
-    fun onQrScanned(text: String, deviceName: String?) {
+    fun onQrScanned(text: String, deviceName: String? = null) {
         if (!_uiState.value.isScanning) return
 
         importConfig(
@@ -136,7 +136,7 @@ class PairingViewModel(
         )
     }
 
-    fun onConfigFileSelected(uri: Uri, deviceName: String?) {
+    fun onConfigFileSelected(uri: Uri, deviceName: String? = null) {
         importConfig(
             readConfigText = { withContext(Dispatchers.IO) { configReader.read(uri) } },
             deviceName = deviceName,

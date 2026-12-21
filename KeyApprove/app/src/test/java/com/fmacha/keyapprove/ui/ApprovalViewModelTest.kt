@@ -209,7 +209,7 @@ class ApprovalViewModelTest {
             listOf(PairingConfig("https://ntfy.example", "topic-123456", "vault-host")),
         )
 
-        override suspend fun addConfigText(text: String): PairingConfig = error("Not used by Approval.")
+        override suspend fun addConfigText(text: String, deviceName: String?): PairingConfig = error("Not used by Approval.")
 
         override suspend fun updateDeviceName(hostLabel: String, deviceName: String) =
             error("Not used by Approval.")
