@@ -110,16 +110,20 @@ object Approval {
 
     /**
      * One look at the latest message of every paired topic. The owner's typed fingerprint selects
-     * the request; the owner never picks by eye. Blocks on the network, so call it off the main thread.
+     * the request; the owner never picks by eye. [deviceName] is the name of this phone's enrolled
+     * key: it picks this device's slot in the request. Blocks on the network, so call it off the
+     * main thread.
      */
     fun prepareFromTopics(
         pairings: List<PairingConfig>,
+        deviceName: String,
         typedSafe: String,
         typedFingerprint: String,
         nowSeconds: Long = System.currentTimeMillis() / 1000,
         topicFor: (PairingConfig) -> MessageTopic = { NtfyTransport(it.ntfy, it.topic) },
     ): Selection {
         if (pairings.isEmpty()) throw Refused("no paired server: pair this phone with a vault first")
+        Protocol.checkName("device", deviceName, "device name")
         Protocol.checkName("safe", typedSafe, "safe name")
         val typed = Protocol.normalizeFingerprint(typedFingerprint)
         if (!Protocol.isValidTypedFingerprint(typed)) {
@@ -154,9 +158,6 @@ object Approval {
             )
         }
         val (_, message, pairing) = match
-        val deviceName = pairing.deviceName
-            ?: throw Refused("no device name is configured for server '${pairing.hostLabel}'")
-        Protocol.checkName("device", deviceName, "device name")
         return Selection(
             prepare(message, setOf(pairing.hostLabel), typedSafe, typedFingerprint, deviceName, nowSeconds),
             pairing,

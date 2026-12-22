@@ -72,7 +72,11 @@ class MainActivity : FragmentActivity() {
 
         val approvalViewModel = ViewModelProvider(
             this,
-            ApprovalViewModel.Factory(pairingRepository, DefaultApprovalWorkflow()),
+            ApprovalViewModel.Factory(
+                pairingRepository,
+                enrollmentRepository.sharedKey,
+                DefaultApprovalWorkflow(),
+            ),
         )[ApprovalViewModel::class.java]
 
         val pairingViewModel = ViewModelProvider(

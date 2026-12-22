@@ -48,7 +48,7 @@ class PairingViewModelTest {
     }
 
     @Test
-    fun savesDeviceNameOnItsPairing() = runTest(mainDispatcherRule.dispatcher) {
+    fun deletingAPairingRemovesIt() = runTest(mainDispatcherRule.dispatcher) {
         val saved = pairingConfig()
         val repository = FakePairingRepository().apply { pairings.value = listOf(saved) }
         val viewModelStore = ViewModelStore()
@@ -56,10 +56,12 @@ class PairingViewModelTest {
 
         try {
             viewModel.uiState.first { !it.isLoadingPairings }
-            viewModel.onUseEnrolledDeviceName(saved.hostLabel, "phone-one")
+            viewModel.onDeletePairing(saved.hostLabel)
 
-            val state = viewModel.uiState.first { it.pairings.single().deviceName == "phone-one" }
-            assertEquals("phone-one", state.pairings.single().deviceName)
+            val state = viewModel.uiState.first {
+                it.pairings.isEmpty() && saved.hostLabel !in it.updatingPairings
+            }
+            assertEquals(null, state.error)
         } finally {
             viewModelStore.clear()
         }
@@ -184,7 +186,7 @@ class PairingViewModelTest {
         var addGate = CompletableDeferred<Unit>().apply { complete(Unit) }
         var addFailure: Exception? = null
 
-        override suspend fun addConfigText(text: String, deviceName: String?): PairingConfig {
+        override suspend fun addConfigText(text: String): PairingConfig {
             addedConfigs.send(text)
             addGate.await()
             addFailure?.let { throw it }
@@ -192,14 +194,7 @@ class PairingViewModelTest {
                 ntfy = "https://ntfy.example",
                 topic = "topic-123456",
                 hostLabel = "relay",
-                deviceName = deviceName,
             )
-        }
-
-        override suspend fun updateDeviceName(hostLabel: String, deviceName: String) {
-            pairings.value = pairings.value.map { pairing ->
-                if (pairing.hostLabel == hostLabel) pairing.copy(deviceName = deviceName) else pairing
-            }
         }
 
         override suspend fun deletePairing(hostLabel: String) {

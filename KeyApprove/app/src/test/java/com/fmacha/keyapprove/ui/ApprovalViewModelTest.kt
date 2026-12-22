@@ -10,12 +10,15 @@ import com.fmacha.keyapprove.core.PreparedApproval
 import com.fmacha.keyapprove.core.Refused
 import com.fmacha.keyapprove.core.ReplyMessage
 import com.fmacha.keyapprove.keys.KeyVaultException
+import com.fmacha.keyapprove.keys.SecurityLevel
 import com.fmacha.keyapprove.pairing.PairingConfig
 import com.fmacha.keyapprove.repository.PairingRepository
+import com.fmacha.keyapprove.repository.SharedKey
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -191,6 +194,52 @@ class ApprovalViewModelTest {
         }
     }
 
+    @Test
+    fun lookupUsesTheDeviceNameOfTheEnrolledKey() = runTest(mainDispatcherRule.dispatcher) {
+        val workflow = FakeApprovalWorkflow(selection(alerts = emptyList()))
+        val viewModelStore = ViewModelStore()
+        val viewModel = viewModelStore.viewModel(workflow, enrolledKey("pixel-9-pro"))
+
+        try {
+            viewModel.onSafeChanged("prod-vault")
+            viewModel.onFingerprintChanged("aabbccddeeff0011")
+            viewModel.onFindRequest()
+
+            assertEquals("pixel-9-pro", workflow.lookups.receive().deviceName)
+        } finally {
+            viewModelStore.clear()
+        }
+    }
+
+    @Test
+    fun lookupWithoutAnEnrolledKeyIsRefusedBeforeAnyRequestIsRead() = runTest(mainDispatcherRule.dispatcher) {
+        assertLookupRefused(key = null)
+    }
+
+    @Test
+    fun lookupWithAKeyThatHasNoDeviceNameIsRefused() = runTest(mainDispatcherRule.dispatcher) {
+        assertLookupRefused(key = SharedKey("age1public", SecurityLevel.TRUSTED_ENVIRONMENT, ""))
+    }
+
+    private suspend fun assertLookupRefused(key: SharedKey?) {
+        val workflow = FakeApprovalWorkflow(selection(alerts = emptyList()))
+        val viewModelStore = ViewModelStore()
+        val viewModel = viewModelStore.viewModel(workflow, MutableStateFlow(key))
+
+        try {
+            viewModel.onSafeChanged("prod-vault")
+            viewModel.onFingerprintChanged("aabbccddeeff0011")
+            viewModel.onFindRequest()
+
+            val state = viewModel.uiState.first { it.error != null }
+            assertEquals(ApprovalStep.Entry, state.step)
+            assertTrue(state.error.orEmpty().contains("Enrollment tab"))
+            assertTrue(workflow.lookups.tryReceive().isFailure)
+        } finally {
+            viewModelStore.clear()
+        }
+    }
+
     private suspend fun findReview(viewModel: ApprovalViewModel, workflow: FakeApprovalWorkflow) {
         viewModel.onSafeChanged("prod-vault")
         viewModel.onFingerprintChanged("aabbccddeeff0011")
@@ -199,8 +248,14 @@ class ApprovalViewModelTest {
         viewModel.uiState.first { it.step is ApprovalStep.Ready }
     }
 
-    private fun ViewModelStore.viewModel(workflow: ApprovalWorkflow): ApprovalViewModel =
-        ViewModelProvider(this, ApprovalViewModel.Factory(FakePairingRepository(), workflow))[
+    private fun enrolledKey(deviceName: String = "phone-one"): Flow<SharedKey?> =
+        MutableStateFlow(SharedKey("age1public", SecurityLevel.TRUSTED_ENVIRONMENT, deviceName))
+
+    private fun ViewModelStore.viewModel(
+        workflow: ApprovalWorkflow,
+        key: Flow<SharedKey?> = enrolledKey(),
+    ): ApprovalViewModel =
+        ViewModelProvider(this, ApprovalViewModel.Factory(FakePairingRepository(), key, workflow))[
             ApprovalViewModel::class.java
         ]
 
@@ -209,15 +264,12 @@ class ApprovalViewModelTest {
             listOf(PairingConfig("https://ntfy.example", "topic-123456", "vault-host")),
         )
 
-        override suspend fun addConfigText(text: String, deviceName: String?): PairingConfig = error("Not used by Approval.")
-
-        override suspend fun updateDeviceName(hostLabel: String, deviceName: String) =
-            error("Not used by Approval.")
+        override suspend fun addConfigText(text: String): PairingConfig = error("Not used by Approval.")
 
         override suspend fun deletePairing(hostLabel: String) = error("Not used by Approval.")
     }
 
-    private data class LookupCall(val safe: String, val fingerprint: String)
+    private data class LookupCall(val deviceName: String, val safe: String, val fingerprint: String)
 
     private class FakeApprovalWorkflow(
         private val selection: Approval.Selection,
@@ -228,10 +280,11 @@ class ApprovalViewModelTest {
 
         override fun findSelection(
             pairings: List<PairingConfig>,
+            deviceName: String,
             typedSafe: String,
             typedFingerprint: String,
         ): Approval.Selection {
-            lookups.trySend(LookupCall(typedSafe, typedFingerprint))
+            lookups.trySend(LookupCall(deviceName, typedSafe, typedFingerprint))
             findFailure?.let { throw it }
             return selection
         }
@@ -284,7 +337,7 @@ class ApprovalViewModelTest {
                 slot = byteArrayOf(1, 2, 3),
                 alerts = alerts,
             )
-            val pairing = PairingConfig("https://ntfy.example", "topic-123456", "vault-host", "phone-one")
+            val pairing = PairingConfig("https://ntfy.example", "topic-123456", "vault-host")
             return Approval.Selection(prepared, pairing)
         }
     }

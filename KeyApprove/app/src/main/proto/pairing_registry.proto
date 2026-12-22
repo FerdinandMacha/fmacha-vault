@@ -8,8 +8,11 @@ message PairingRegistryProto {
 }
 
 message PairingConfigProto {
+  // Field 4 used to hold a per-pairing device name. The device name now comes from the enrolled key.
+  reserved 4;
+  reserved "device_name";
+
   string ntfy = 1;
   string topic = 2;
   string host_label = 3;
-  string device_name = 4;
 }

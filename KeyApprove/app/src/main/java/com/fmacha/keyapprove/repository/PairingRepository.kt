@@ -9,9 +9,7 @@ import kotlinx.coroutines.flow.Flow
 interface PairingRepository {
     val pairings: Flow<List<PairingConfig>>
 
-    suspend fun addConfigText(text: String, deviceName: String? = null): PairingConfig
-
-    suspend fun updateDeviceName(hostLabel: String, deviceName: String)
+    suspend fun addConfigText(text: String): PairingConfig
 
     suspend fun deletePairing(hostLabel: String)
 }
@@ -24,26 +22,10 @@ class DefaultPairingRepository internal constructor(
 
     override val pairings: Flow<List<PairingConfig>> = store.pairings
 
-    override suspend fun addConfigText(text: String, deviceName: String?): PairingConfig {
-        val parsed = PairingParser.parse(text)
-
-        val normalizedDeviceName = deviceName
-            ?.trim()
-            ?.lowercase()
-            ?.takeIf { it.isNotEmpty() }
-
-        val config = if (normalizedDeviceName == null) {
-            parsed
-        } else {
-            parsed.copy(deviceName = normalizedDeviceName)
-        }
-
+    override suspend fun addConfigText(text: String): PairingConfig {
+        val config = PairingParser.parse(text)
         store.add(config)
         return config
-    }
-
-    override suspend fun updateDeviceName(hostLabel: String, deviceName: String) {
-        store.updateDeviceName(hostLabel, deviceName)
     }
 
     override suspend fun deletePairing(hostLabel: String) {

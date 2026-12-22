@@ -3,7 +3,6 @@ package com.fmacha.keyapprove.storage
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.dataStore
-import com.fmacha.keyapprove.core.Protocol
 import com.fmacha.keyapprove.core.Refused
 import com.fmacha.keyapprove.pairing.PairingConfig
 import com.fmacha.keyapprove.pairing.PairingParser
@@ -41,20 +40,6 @@ class PairingRegistryStore internal constructor(
         }
     }
 
-    suspend fun updateDeviceName(hostLabel: String, deviceName: String) {
-        val validatedDeviceName = deviceName.trim().lowercase()
-        if (!Protocol.isValidName("device", validatedDeviceName)) {
-            throw Refused("Device name must be 1-31 lowercase letters, digits, or hyphens")
-        }
-        dataStore.updateData { registry ->
-            val index = registry.pairingsList.indexOfFirst { it.hostLabel == hostLabel }
-            if (index < 0) throw Refused("Server '$hostLabel' is not paired")
-            registry.toBuilder()
-                .setPairings(index, registry.getPairings(index).toBuilder().setDeviceName(validatedDeviceName))
-                .build()
-        }
-    }
-
     suspend fun delete(hostLabel: String) {
         dataStore.updateData { registry ->
             val remaining = registry.pairingsList.filterNot { it.hostLabel == hostLabel }
@@ -75,7 +60,6 @@ private fun PairingConfigProto.toDomain(): PairingConfig = PairingParser.validat
         ntfy = ntfy,
         topic = topic,
         hostLabel = hostLabel,
-        deviceName = deviceName.takeIf { it.isNotEmpty() },
     ),
 )
 
@@ -83,5 +67,4 @@ private fun PairingConfig.toProto(): PairingConfigProto = PairingConfigProto.new
     .setNtfy(ntfy)
     .setTopic(topic)
     .setHostLabel(hostLabel)
-    .setDeviceName(deviceName.orEmpty())
     .build()

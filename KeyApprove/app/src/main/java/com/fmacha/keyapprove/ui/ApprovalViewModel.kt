@@ -9,11 +9,13 @@ import com.fmacha.keyapprove.core.ApprovalWorkflow
 import com.fmacha.keyapprove.core.Refused
 import com.fmacha.keyapprove.keys.KeyVaultException
 import com.fmacha.keyapprove.repository.PairingRepository
+import com.fmacha.keyapprove.repository.SharedKey
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,11 +57,12 @@ data class ApprovalUiState(
 
     val canApprove: Boolean
         get() = (step as? ApprovalStep.Ready)?.review?.alerts?.isEmpty() == true ||
-            (step is ApprovalStep.Ready && alertsAccepted)
+                (step is ApprovalStep.Ready && alertsAccepted)
 }
 
 class ApprovalViewModel(
     private val pairingRepository: PairingRepository,
+    private val enrolledKey: Flow<SharedKey?>,
     private val approvalWorkflow: ApprovalWorkflow,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ApprovalUiState())
@@ -131,8 +134,10 @@ class ApprovalViewModel(
         viewModelScope.launch {
             try {
                 val selection = withContext(Dispatchers.IO) {
+                    val deviceName = enrolledKey.first()?.deviceName?.takeIf { it.isNotEmpty() }
+                        ?: throw Refused("no device key is enrolled on this phone: enroll one on the Enrollment tab first")
                     val pairings = pairingRepository.pairings.first()
-                    approvalWorkflow.findSelection(pairings, typedSafe, typedFingerprint)
+                    approvalWorkflow.findSelection(pairings, deviceName, typedSafe, typedFingerprint)
                 }
                 currentSelection = selection
                 val prepared = selection.prepared
@@ -254,6 +259,7 @@ class ApprovalViewModel(
 
     class Factory(
         private val pairingRepository: PairingRepository,
+        private val enrolledKey: Flow<SharedKey?>,
         private val approvalWorkflow: ApprovalWorkflow,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -261,7 +267,7 @@ class ApprovalViewModel(
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
             }
             @Suppress("UNCHECKED_CAST")
-            return ApprovalViewModel(pairingRepository, approvalWorkflow) as T
+            return ApprovalViewModel(pairingRepository, enrolledKey, approvalWorkflow) as T
         }
     }
 }

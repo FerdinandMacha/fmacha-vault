@@ -8,10 +8,9 @@ data class PairingConfig(
     val ntfy: String,
     val topic: String,
     val hostLabel: String,
-    val deviceName: String? = null,
 ) {
     override fun toString(): String =
-        "PairingConfig(ntfy=$ntfy, topic=<redacted>, hostLabel=$hostLabel, deviceName=$deviceName)"
+        "PairingConfig(ntfy=$ntfy, topic=<redacted>, hostLabel=$hostLabel)"
 }
 
 object PairingParser {
@@ -52,11 +51,6 @@ object PairingParser {
         }
         if (!Protocol.isValidName("label", config.hostLabel)) {
             throw Refused("HOST_LABEL must be 1-24 letters, digits, or hyphens")
-        }
-        config.deviceName?.let { deviceName ->
-            if (!Protocol.isValidName("device", deviceName)) {
-                throw Refused("Device name must be 1-31 lowercase letters, digits, or hyphens")
-            }
         }
         return config
     }

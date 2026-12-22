@@ -83,10 +83,6 @@ class PairingViewModel(
         updatePairing(hostLabel) { repository.deletePairing(hostLabel) }
     }
 
-    fun onUseEnrolledDeviceName(hostLabel: String, deviceName: String) {
-        updatePairing(hostLabel) { repository.updateDeviceName(hostLabel, deviceName) }
-    }
-
     private fun updatePairing(hostLabel: String, operation: suspend () -> Unit) {
         if (hostLabel in _uiState.value.updatingPairings) return
 
@@ -126,20 +122,18 @@ class PairingViewModel(
         }
     }
 
-    fun onQrScanned(text: String, deviceName: String? = null) {
+    fun onQrScanned(text: String) {
         if (!_uiState.value.isScanning) return
 
         importConfig(
             readConfigText = { text },
-            deviceName = deviceName,
             ioErrorMessage = "Could not store the pairing config.",
         )
     }
 
-    fun onConfigFileSelected(uri: Uri, deviceName: String? = null) {
+    fun onConfigFileSelected(uri: Uri) {
         importConfig(
             readConfigText = { withContext(Dispatchers.IO) { configReader.read(uri) } },
-            deviceName = deviceName,
             ioErrorMessage = "Could not read or store the pairing config.",
             securityErrorMessage = "The selected config could not be accessed.",
         )
@@ -147,7 +141,6 @@ class PairingViewModel(
 
     private fun importConfig(
         readConfigText: suspend () -> String,
-        deviceName: String?,
         ioErrorMessage: String,
         securityErrorMessage: String? = null,
     ) {
@@ -159,7 +152,7 @@ class PairingViewModel(
 
         viewModelScope.launch {
             try {
-                val config = repository.addConfigText(readConfigText(), deviceName)
+                val config = repository.addConfigText(readConfigText())
                 _uiState.update { it.copy(status = "Paired with ${config.hostLabel}.", error = null) }
             } catch (exception: CancellationException) {
                 throw exception

@@ -56,23 +56,22 @@ fun PairingScreen(
     isActive: Boolean = true,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val enrolledDeviceName = enrollmentState.sharedKey?.deviceName?.takeIf { it.isNotEmpty() }
 
     LaunchedEffect(isActive) {
         if (!isActive) viewModel.onScreenInactive()
     }
 
     val configPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) viewModel.onConfigFileSelected(uri, enrolledDeviceName)
+        if (uri != null) viewModel.onConfigFileSelected(uri)
     }
 
     PairingContent(
         state = state,
-        keyEnrolled = enrolledDeviceName != null,
+        keyEnrolled = enrollmentState.sharedKey != null,
         keyLoading = enrollmentState.isLoadingSharedKey,
         scanner = {
             PairingQrScanner(
-                onScannedText = { text -> viewModel.onQrScanned(text, enrolledDeviceName) },
+                onScannedText = viewModel::onQrScanned,
                 onFailure = viewModel::onScanFailure,
                 onCancel = viewModel::onScanCancelled,
                 modifier = Modifier.fillMaxWidth(),

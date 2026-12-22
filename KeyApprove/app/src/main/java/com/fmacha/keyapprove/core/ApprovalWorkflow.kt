@@ -6,6 +6,7 @@ import com.fmacha.keyapprove.transport.NtfyTransport
 interface ApprovalWorkflow {
     fun findSelection(
         pairings: List<PairingConfig>,
+        deviceName: String,
         typedSafe: String,
         typedFingerprint: String,
     ): Approval.Selection
@@ -16,10 +17,12 @@ interface ApprovalWorkflow {
 class DefaultApprovalWorkflow : ApprovalWorkflow {
     override fun findSelection(
         pairings: List<PairingConfig>,
+        deviceName: String,
         typedSafe: String,
         typedFingerprint: String,
     ): Approval.Selection = Approval.prepareFromTopics(
         pairings = pairings,
+        deviceName = deviceName,
         typedSafe = typedSafe,
         typedFingerprint = typedFingerprint,
     )
