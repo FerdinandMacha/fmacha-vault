@@ -82,6 +82,7 @@ dependencies {
     implementation(libs.protobuf.javalite)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.org.json.json)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.fragment.ktx)

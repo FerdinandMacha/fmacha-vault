@@ -59,7 +59,7 @@ object Protocol {
 
         val version = obj.opt("v")
         if (version != VERSION) {
-            throw Refused("request speaks protocol v${version.toString().take(40)}, this app speaks v$VERSION")
+            throw Refused("request speaks protocol v${version?.toString()?.take(40) ?: "missing"}, this app speaks v$VERSION")
         }
         val exp = when (val raw = obj.opt("exp")) {
             null -> throw Refused("request: required field 'exp' is missing")
