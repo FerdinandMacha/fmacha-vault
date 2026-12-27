@@ -195,6 +195,62 @@ class ApprovalViewModelTest {
     }
 
     @Test
+    fun aSecondApproveTapWhileReleasingDoesNotCallThePromptAgain() = runTest(mainDispatcherRule.dispatcher) {
+        val workflow = FakeApprovalWorkflow(selection(alerts = emptyList()))
+        val viewModelStore = ViewModelStore()
+        val viewModel = viewModelStore.viewModel(workflow)
+        val prompt = FakeApprovalPrompt()
+        val reply = ReplyMessage(body = "encrypted reply", tag = "request-tag")
+
+        try {
+            findReview(viewModel, workflow)
+            viewModel.onApprove(prompt)
+            viewModel.onApprove(prompt)
+
+            viewModel.uiState.first { it.step == ApprovalStep.Releasing }
+            prompt.called.await()
+            runCurrent()
+            assertEquals(1, prompt.calls)
+
+            prompt.result.complete(reply)
+            viewModel.uiState.first { it.step is ApprovalStep.Done }
+            assertEquals(1, prompt.calls)
+            assertEquals(reply, workflow.publishedReply)
+        } finally {
+            viewModelStore.clear()
+        }
+    }
+
+    @Test
+    fun aRefusalInsideTheKeyPromptIsShownWithoutItsWrapperAndEndsTheAttempt() = runTest(mainDispatcherRule.dispatcher) {
+        val workflow = FakeApprovalWorkflow(selection(alerts = emptyList()))
+        val viewModelStore = ViewModelStore()
+        val viewModel = viewModelStore.viewModel(workflow)
+        val prompt = FakeApprovalPrompt(
+            failure = KeyVaultException.Failed(
+                "unexpected failure",
+                Refused("this device's key cannot open its slot in the request"),
+            ),
+        )
+
+        try {
+            findReview(viewModel, workflow)
+            viewModel.onApprove(prompt)
+
+            val state = viewModel.uiState.first { it.error != null }
+            assertEquals("this device's key cannot open its slot in the request", state.error)
+            assertEquals(ApprovalStep.Entry, state.step)
+            assertNull(workflow.publishedReply)
+
+            viewModel.onApprove(prompt)
+            runCurrent()
+            assertEquals(1, prompt.calls)
+        } finally {
+            viewModelStore.clear()
+        }
+    }
+
+    @Test
     fun lookupUsesTheDeviceNameOfTheEnrolledKey() = runTest(mainDispatcherRule.dispatcher) {
         val workflow = FakeApprovalWorkflow(selection(alerts = emptyList()))
         val viewModelStore = ViewModelStore()
