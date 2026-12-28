@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# vault-server: stable internal entry point for the vault container.
+# Routes the subcommand to the implementation under /opt/vault/bin.
+set -euo pipefail
+
+BIN=/opt/vault/bin
+cmd="${1:-help}"
+shift || true
+
+case "$cmd" in
+  init)
+    exec "$BIN/vault-init" "$@"
+    ;;
+  device-register)
+    exec "$BIN/device-register.py" "$@"
+    ;;
+  safe-init)
+    exec "$BIN/safe-init.py" "$@"
+    ;;
+  unlock)
+    exec "$BIN/unlock.py" "$@"
+    ;;
+  lock)
+    exec "$BIN/lock.py" "$@"
+    ;;
+  doctor)
+    exec "$BIN/vault-doctor" "$@"
+    ;;
+  *)
+    cat <<EOF
+Usage: vault-server <command> [args]
+
+Commands:
+  init <host-label>                  Create a new vault root
+  device-register <device> <age-pub> Register an authenticator device
+  safe-init <safe>                   Create an encrypted safe
+  unlock <safe>                      Publish unlock request and mount safe
+  lock <safe>                        Unmount a safe
+  doctor                             Run diagnostics
+EOF
+    exit 1
+    ;;
+esac

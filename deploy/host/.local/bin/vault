@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+# vault: user-facing CLI wrapper for the vault container.
+# Hides podman create/start/exec and manages the session container.
+set -euo pipefail
+
+# Optional configuration file.
+CONFIG_FILE="${VAULT_CONFIG:-$HOME/.config/vault/vault.env}"
+if [[ -f "$CONFIG_FILE" ]]; then
+  # shellcheck disable=SC1090
+  . "$CONFIG_FILE"
+fi
+
+IMAGE="${VAULT_IMAGE:-localhost/vault/server:latest}"
+ROOT="${VAULT_ROOT:-$HOME/vault}"
+SESSION="${VAULT_SESSION:-vault-session-$UID}"
+CONTAINER_ROOT="/vault"
+
+die() {
+  printf 'vault: %s\n' "$*" >&2
+  exit 1
+}
+
+need_tty() {
+  [[ -t 0 && -t 1 ]] || die "this command requires an interactive terminal"
+}
+
+image_exists() {
+  podman image exists "$IMAGE" || die "image '$IMAGE' not found. Run: vault setup"
+}
+
+ensure_root() {
+  mkdir -p "$ROOT"
+  chmod 700 "$ROOT"
+}
+
+base_opts=(
+  --device /dev/fuse
+  --cap-add SYS_ADMIN
+  -v "$ROOT:$CONTAINER_ROOT:z"
+  -w "$CONTAINER_ROOT"
+)
+
+run_once() {
+  need_tty
+  image_exists
+  ensure_root
+
+  exec podman run --rm -it \
+    "${base_opts[@]}" \
+    "$IMAGE" \
+    vault-server "$@"
+}
+
+ensure_session() {
+  image_exists
+  ensure_root
+
+  if podman container exists "$SESSION"; then
+    local running current container_image
+    running="$(podman container inspect --format '{{.State.Running}}' "$SESSION" 2>/dev/null || true)"
+    current="$(podman image inspect --format '{{.Id}}' "$IMAGE" 2>/dev/null || true)"
+    container_image="$(podman container inspect --format '{{.Image}}' "$SESSION" 2>/dev/null || true)"
+
+    if [[ -n "$current" && -n "$container_image" && "$current" != "$container_image" ]]; then
+      if [[ "$running" == "true" ]]; then
+        die "session container is running with an older image. Lock the safe, then run: vault stop"
+      fi
+
+      podman rm -f "$SESSION" >/dev/null 2>&1 || true
+    fi
+  fi
+
+  if ! podman container exists "$SESSION"; then
+    podman create \
+      --name "$SESSION" \
+      --label "vault.product=vault" \
+      --label "vault.image=$IMAGE" \
+      "${base_opts[@]}" \
+      "$IMAGE" \
+      sleep infinity >/dev/null
+  fi
+
+  podman start "$SESSION" >/dev/null
+}
+
+run_session() {
+  need_tty
+  ensure_session
+
+  exec podman exec -it "$SESSION" vault-server "$@"
+}
+
+cmd="${1:-help}"
+shift || true
+
+case "$cmd" in
+  setup)
+    ensure_root
+    podman pull "$IMAGE"
+    printf 'Vault root: %s\n' "$ROOT"
+    printf 'Image:      %s\n' "$IMAGE"
+    printf 'Session:    %s\n' "$SESSION"
+    ;;
+
+  init)
+    run_once init "$@"
+    ;;
+
+  device-register|register-device)
+    run_once device-register "$@"
+    ;;
+
+  safe-init|new-safe)
+    run_once safe-init "$@"
+    ;;
+
+  unlock)
+    run_session unlock "$@"
+    ;;
+
+  lock)
+    run_session lock "$@"
+    ;;
+
+  doctor)
+    run_once doctor "$@"
+    ;;
+
+  shell)
+    need_tty
+    image_exists
+    ensure_session
+    exec podman exec -it "$SESSION" /bin/bash
+    ;;
+
+  status)
+    podman ps -a --filter "name=$SESSION"
+    ;;
+
+  stop)
+    podman stop -t 2 "$SESSION" >/dev/null 2>&1 || true
+    podman rm -f "$SESSION" >/dev/null 2>&1 || true
+    ;;
+
+  update)
+    printf 'This stops and removes the session container.\n'
+    printf 'Lock all safes before continuing.\n'
+    read -rp 'Continue? [y/N] ' ans
+    [[ "$ans" =~ ^[Yy]$ ]] || exit 1
+
+    "$0" stop || true
+    podman pull "$IMAGE"
+    ;;
+
+  help|*)
+    cat <<EOF
+Usage:
+  vault setup
+  vault init <host-label>
+  vault device-register <device> <age-public-key>
+  vault safe-init <safe>
+  vault unlock <safe>
+  vault lock <safe>
+  vault shell
+  vault doctor
+  vault status
+  vault stop
+  vault update
+
+Environment and configuration:
+  $CONFIG_FILE
+
+  VAULT_ROOT        host-side vault root
+                    default: \$HOME/vault
+
+  VAULT_IMAGE       container image
+                    default: localhost/vault/server:latest
+
+  VAULT_SESSION     session container name
+                    default: vault-session-\$UID
+EOF
+    ;;
+esac

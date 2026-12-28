@@ -1,0 +1,51 @@
+# Containerfile for the vault server image.
+# Generic, user-independent image: no secrets, no host-specific paths.
+# Build with:  podman build -t localhost/vault/server:latest -f deploy/Containerfile .
+#
+# Alpine Linux is used to keep the image small (~50-80 MB total).
+# All runtime dependencies are available in Alpine's repositories.
+
+FROM alpine:3.21
+
+# Install runtime dependencies required by the vault tooling.
+RUN apk add --no-cache \
+    age \
+    gocryptfs \
+    fuse3 \
+    qrencode \
+    python3
+
+# The vault tooling lives under /opt/vault (generic, no user paths).
+COPY vaultimage/opt/vault/ /opt/vault/
+
+# Make all bin scripts executable.
+RUN chmod +x /opt/vault/bin/*
+
+# Symlink /opt/vault/vault -> /vault so the scripts (which resolve ROOT
+# relative to /opt/vault) operate on the host-mounted vault data.
+RUN ln -sf /vault /opt/vault/vault \
+ && ln -sf /vault/mnt /opt/vault/mnt
+
+# Stable internal entry point.
+COPY vaultimage/usr/local/bin/vault-server /usr/local/bin/vault-server
+RUN chmod +x /usr/local/bin/vault-server
+
+# Optional host CLI shipped inside the image (for one-time bootstrapping).
+# Extracted to ~/.local/bin/vault on the host during `vault setup`.
+COPY host/.local/bin/vault /usr/local/share/vault/cli/vault
+RUN chmod +x /usr/local/share/vault/cli/vault
+
+# Empty mount point for the host vault root.
+RUN mkdir -p /vault
+
+WORKDIR /vault
+
+# The internal command used by the wrapper:
+#   vault-server init <host-label>
+#   vault-server device-register <device> <age-public-key>
+#   vault-server safe-init <safe>
+#   vault-server unlock <safe>
+#   vault-server lock <safe>
+#   vault-server doctor
+ENTRYPOINT ["vault-server"]
+CMD ["help"]
