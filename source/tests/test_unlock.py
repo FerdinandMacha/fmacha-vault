@@ -14,7 +14,7 @@ srv, auth = sandbox_root(SERVER_SRC, "server"), sandbox_root(AUTH_SRC, "auth")
 mock = MockNtfy()
 pub = make_device(auth, mock.url)
 
-# ---- the server's vault, as vault-init / safe-init would leave it
+# ---- the server's vault, as vault-init.sh / safe-init would leave it
 meta = srv / "vault" / "meta-data"
 (meta / "slots" / "test-safe1").mkdir(parents=True)
 (meta / "slots" / "test-safe1" / f"slot-{DEVICE}.age").write_bytes(make_slot(pub))

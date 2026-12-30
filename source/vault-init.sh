@@ -1,9 +1,22 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+# vault-init: create a new vault root.
+# POSIX sh: runs in the Alpine container image (busybox ash), no bash.
+set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 V="$ROOT/vault"
 LABEL="${1:?usage: vault-init <host-label>}"
-[[ "$LABEL" =~ ^[A-Za-z0-9-]{1,24}$ ]] || { echo "bad label" >&2; exit 1; }
+
+# Validate label: 1-24 chars, [A-Za-z0-9-] only (POSIX sh, no bash [[ =~ ]])
+case "$LABEL" in
+  ''|*[!A-Za-z0-9-]*)
+    echo "bad label" >&2
+    exit 1
+    ;;
+esac
+if [ "$(printf '%s' "$LABEL" | wc -c)" -gt 24 ]; then
+  echo "bad label" >&2
+  exit 1
+fi
 
 [ -e "$V" ] && [ -n "$(ls -A "$V" 2>/dev/null)" ] \
   && { echo "vault already exists, refusing: $V" >&2; exit 1; }

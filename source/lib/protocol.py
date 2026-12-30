@@ -61,7 +61,7 @@ POLL_WINDOW = "15m"       # how far back the authenticator looks for other reque
 POLL_INTERVAL = 5         # seconds between polls while waiting
 CONFIRM_WAIT = 5          # seconds the server waits before checking its own request is visible
 MAX_POLL_FAILURES = 5     # consecutive failed polls before a clean abort
-DEFAULT_IDLE = "2h"       # written by vault-init for new vaults
+DEFAULT_IDLE = "2h"       # written by vault-init.sh for new vaults
 CLI_CONSTANTS = ("DEFAULT_IDLE", "TTL", "PROTOCOL_VERSION")   # what bash may ask for
 
 

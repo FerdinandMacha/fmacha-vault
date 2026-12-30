@@ -2,7 +2,7 @@
 
 | Command | Runs on | Needs |
 |---|---|---|
-| `vault-init` | Server | nothing |
+| `vault-init.sh` | Server | nothing |
 | `auth-init` (generate device keypair) | Authenticator | nothing |
 | `device-register` (accept a public key) | Server | the device's public key |
 | `pair` (learn topic and server ID) | Authenticator | the server's pairing info |

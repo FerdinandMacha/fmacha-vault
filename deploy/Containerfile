@@ -8,12 +8,15 @@
 FROM alpine:3.21
 
 # Install runtime dependencies required by the vault tooling.
-RUN apk add --no-cache \
-    age \
-    gocryptfs \
-    fuse3 \
-    qrencode \
-    python3
+# uv is in Alpine's community repository; enable it so apk can find it.
+RUN echo "https://dl-cdn.alpinelinux.org/alpine/v3.21/community" >> /etc/apk/repositories \
+    && apk add --no-cache \
+        age \
+        fuse3 \
+        gocryptfs \
+        libqrencode-tools \
+        python3 \
+        uv
 
 # The vault tooling lives under /opt/vault (generic, no user paths).
 COPY vaultimage/opt/vault/ /opt/vault/

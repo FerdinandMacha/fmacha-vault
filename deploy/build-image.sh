@@ -7,7 +7,7 @@ TAG="${1:-localhost/vault/server:latest}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "Building vault server image: $TAG"
-podman build -t "$TAG" -f "$SCRIPT_DIR/Containerfile" "$SCRIPT_DIR/.."
+podman build -t "$TAG" -f "$SCRIPT_DIR/Containerfile" "$SCRIPT_DIR"
 
 echo ""
 echo "Image built: $TAG"

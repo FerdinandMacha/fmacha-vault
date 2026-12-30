@@ -1,6 +1,6 @@
 # Runbook: Vault and Safes (corrected to the current scripts)
 
-Status: draft. Written by reading the scripts in the project (`vault-init`, `auth-init`, `device-register.py`, `pair`, `safe-init.py`, `unlock.py`, `approve.py`, `lock.py`, `safe-add-device.py` and `lib/*.py`). The owner has tested `device-register.py` and `safe-init.py`; I have not run the rest. Rehearse the whole runbook in a scratch directory before real secrets go in, and keep the originals until Section 12 says otherwise.
+Status: draft. Written by reading the scripts in the project (`vault-init.sh`, `auth-init`, `device-register.py`, `pair`, `safe-init.py`, `unlock.py`, `approve.py`, `lock.py`, `safe-add-device.py` and `lib/*.py`). The owner has tested `device-register.py` and `safe-init.py`; I have not run the rest. Rehearse the whole runbook in a scratch directory before real secrets go in, and keep the originals until Section 12 says otherwise.
 
 ## 1. What this runbook replaces
 
@@ -8,7 +8,7 @@ The earlier runbook ("Directory Encryption with a Vault and Safes, Self-Containe
 
 | Topic | Old runbook | Current scripts |
 | --- | --- | --- |
-| `vault-init` | No arguments, validates a hand-written `unlock.conf` | `vault-init <host-label>`: creates the vault and writes `unlock.conf` with a generated topic and `HOST_LABEL` |
+| `vault-init.sh` | No arguments, validates a hand-written `unlock.conf` | `vault-init.sh <host-label>`: creates the vault and writes `unlock.conf` with a generated topic and `HOST_LABEL` |
 | Device enrolment | Public key passed to `safe-init` | `auth-init`, then `device-register.py` with a deliberate `yes` after comparing fingerprints, then `pair` |
 | Safe creation | `safe-init <safe> <device>=<pubkey> ...` | `safe-init.py <safe-name>`: shows the registered devices for confirmation, then wraps the password to **every** one of them. Extra arguments are refused |
 | Master key | Printed by `safe-init`, written on paper | Never shown or stored. Recoverable only while an enrolled device key, its slot and `gocryptfs.conf` survive |
@@ -26,7 +26,7 @@ Two directory roots, one per machine. Both contain `bin/` and `lib/`. The two `l
 
 ```
 SERVER ROOT (the vault machine)
-  bin/    vault-init  device-register.py  safe-init.py  unlock.py  lock.py
+  bin/    vault-init.sh  device-register.py  safe-init.py  unlock.py  lock.py
   lib/    protocol.py  crypto.py  transport.py  mount.py
   vault/
     meta-data/unlock.conf              NTFY, TOPIC, IDLE, HOST_LABEL
@@ -91,7 +91,7 @@ If the originals were ever committed, treat their contents as exposed and plan t
 
 ```bash
 cd "$ROOT"
-bin/vault-init myserver
+bin/vault-init.sh myserver
 ```
 
 The argument is the host label: 1 to 24 characters from `A-Za-z0-9-`. The script refuses to run if `vault/` already exists and is not empty. It creates `vault/safes`, `vault/meta-data/slots`, `vault/meta-data/devices` and writes `vault/meta-data/unlock.conf`:
@@ -106,7 +106,7 @@ HOST_LABEL=myserver
 Notes:
 
 - The topic is a weak secret. Do not paste it into chat or email.
-- `IDLE=5m` is what `vault-init` writes. A comment in `protocol.py` says the default is `2h`, but that constant is not what the script uses. Edit `IDLE` in `unlock.conf` if you want something else. The format is `([0-9]+[hms])+`, for example `30m`.
+- `IDLE=5m` is what `vault-init.sh` writes. A comment in `protocol.py` says the default is `2h`, but that constant is not what the script uses. Edit `IDLE` in `unlock.conf` if you want something else. The format is `([0-9]+[hms])+`, for example `30m`.
 - `HOST_LABEL` is required by the Python side and is shown to the owner on every request.
 
 ## 6. Enrol the first authenticator
@@ -311,7 +311,7 @@ If the new slot pushes the request over 4096 bytes, `unlock.py` refuses with a m
 
 | Message | Meaning and fix |
 | --- | --- |
-| `vault already exists, refusing` | `vault-init` found a non-empty `vault/`. Never re-run it on a live vault |
+| `vault already exists, refusing` | `vault-init.sh` found a non-empty `vault/`. Never re-run it on a live vault |
 | `no terminal to ask you on` | `device-register.py` or `safe-init.py` ran without a terminal (a script, a pipe, a scheduled job). Run it yourself in a terminal. Do not work around it |
 | `not confirmed, NOT registered` / `not confirmed, nothing was created` | Any answer other than `yes`. If the fingerprints did not match, stop and find out why |
 | `this key is already registered under another name` | The same public key exists in `devices/` under a different name |
@@ -351,9 +351,9 @@ Differences and gaps found while writing and testing this runbook. I have not ch
 
 - The architecture handover (Section 7, "Initialize a safe", and Section 12) and both restore runbooks (Path B) still assume a paper master key. Dropping it is a design decision that those documents need to reflect.
 - The device confirmation stops non-interactive malware only. A process that opens its own pseudo-terminal can answer `yes`. The registration time that `safe-init.py` shows comes from the file's modification time, which same-user malware can set.
-- `vault-init`, `auth-init` and `pair` are still bash and repeat the name patterns inline, so the "one common place" rule from the architecture holds only for the Python scripts. `auth-init` hard-codes the 12-character fingerprint, so `DEVICE_FP_LEN` in `protocol.py` must stay at 12 until it is ported.
+- `vault-init.sh`, `auth-init` and `pair` are still bash and repeat the name patterns inline, so the "one common place" rule from the architecture holds only for the Python scripts. `auth-init` hard-codes the 12-character fingerprint, so `DEVICE_FP_LEN` in `protocol.py` must stay at 12 until it is ported.
 - `pair` strips a trailing `# comment` from a value, but `protocol.read_conf` does not. A line such as `HOST_LABEL=x  # note` pairs successfully and is then refused by `unlock.py`.
-- `protocol.py` says `DEFAULT_IDLE = "2h"` is written by `vault-init`, but `vault-init` writes `5m`.
+- `protocol.py` says `DEFAULT_IDLE = "2h"` is written by `vault-init.sh`, but `vault-init.sh` writes `5m`.
 - The guide for `safe-add-device.py` says to run `approve FINGERPRINT SAFE`. The code takes `SAFE FINGERPRINT`.
 - `approve.py` accepts only a plain `keys/device.key`. Passphrase protection (Q1) needs a change in `approve.py`, not only in the runbook.
 - `mount.py` assumes gocryptfs exit code 12 means a wrong password. Its own comment says to verify this on your version.

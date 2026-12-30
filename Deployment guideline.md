@@ -103,12 +103,12 @@ A suitable image layout is:
 ```text
 /opt/vault/
   bin/
-    vault-init
+    vault-init.sh
     device-register.py
     safe-init.py
     unlock.py
     lock.py
-    vault-doctor
+    vault-doctor.sh
   lib/
     protocol.py
     crypto.py

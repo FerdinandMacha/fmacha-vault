@@ -52,7 +52,7 @@ def parse_args(argv):
 
 def check_vault():
     if not DEVICES.is_dir():
-        raise Refused(f"{DEVICES} not found: run vault-init first")
+        raise Refused(f"{DEVICES} not found: run vault-init.sh first")
 
 
 def check_not_registered(name, pubkey):

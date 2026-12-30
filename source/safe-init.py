@@ -71,7 +71,7 @@ def check_tools():
 def check_vault():
     for path in (META / "unlock.conf", DEVICES, SAFES, SLOTS):
         if not path.exists():
-            raise Refused(f"{path} not found: run vault-init first")
+            raise Refused(f"{path} not found: run vault-init.sh first")
 
 
 def check_new(safe):

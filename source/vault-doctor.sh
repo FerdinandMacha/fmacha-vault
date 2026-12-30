@@ -1,9 +1,9 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # vault-doctor: run diagnostics on the vault installation.
-set -euo pipefail
+set -eu
 
 ROOT=/vault
-VAULT="$ROOT/vault"
+VAULT="$ROOT"
 META="$VAULT/meta-data"
 SAFES="$VAULT/safes"
 SLOTS="$META/slots"

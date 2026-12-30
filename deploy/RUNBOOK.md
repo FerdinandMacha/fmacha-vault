@@ -282,12 +282,12 @@ wrapped to that key.
 
 | Path | Description |
 |---|---|
-| `vaultimage/opt/vault/bin/vault-init` | Bash script: create a new vault root |
+| `vaultimage/opt/vault/bin/vault-init.sh` | Bash script: create a new vault root |
 | `vaultimage/opt/vault/bin/device-register.py` | Register an authenticator device public key |
 | `vaultimage/opt/vault/bin/safe-init.py` | Create an encrypted safe with per-device slots |
 | `vaultimage/opt/vault/bin/unlock.py` | Publish unlock request, mount after approval |
 | `vaultimage/opt/vault/bin/lock.py` | Unmount a safe |
-| `vaultimage/opt/vault/bin/vault-doctor` | Run diagnostics |
+| `vaultimage/opt/vault/bin/vault-doctor.sh` | Run diagnostics |
 | `vaultimage/opt/vault/lib/protocol.py` | Shared rules, constants, config parsing |
 | `vaultimage/opt/vault/lib/crypto.py` | age/age-keygen wrappers |
 | `vaultimage/opt/vault/lib/mount.py` | gocryptfs / fusermount3 mount/unmount |

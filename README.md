@@ -63,7 +63,7 @@ The principal commands include:
 
 | Command | Purpose |
 | --- | --- |
-| `vault-init` | Create a new vault and transport configuration |
+| `vault-init.sh` | Create a new vault and transport configuration |
 | `auth-init` | Generate an authenticator's device key pair |
 | `device-register` | Register an authenticator public key with the server |
 | `pair` | Configure an authenticator for a server and ntfy topic |

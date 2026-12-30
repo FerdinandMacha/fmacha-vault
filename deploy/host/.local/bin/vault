@@ -41,14 +41,27 @@ base_opts=(
 )
 
 run_once() {
-  need_tty
   image_exists
   ensure_root
 
-  exec podman run --rm -it \
+  tty_opts=()
+  if [[ -t 0 && -t 1 ]]; then
+    tty_opts=(-it)
+  else
+    tty_opts=(-i)
+  fi
+
+  podman run --rm "${tty_opts[@]}" \
     "${base_opts[@]}" \
     "$IMAGE" \
-    vault-server "$@"
+    "$@"
+  local rc=$?
+
+  if [[ $rc -ne 0 ]]; then
+    printf 'vault: vault-server exited with status %d\n' "$rc" >&2
+  fi
+
+  return $rc
 }
 
 ensure_session() {
@@ -72,6 +85,7 @@ ensure_session() {
 
   if ! podman container exists "$SESSION"; then
     podman create \
+      --entrypoint '' \
       --name "$SESSION" \
       --label "vault.product=vault" \
       --label "vault.image=$IMAGE" \
@@ -96,10 +110,26 @@ shift || true
 case "$cmd" in
   setup)
     ensure_root
-    podman pull "$IMAGE"
+
+    pull=false
+    if [[ "${1:-}" == "--pull" ]]; then
+      pull=true
+    fi
+
+    if [[ "$pull" == true ]] || ! podman image exists "$IMAGE"; then
+      printf 'Pulling image: %s\n' "$IMAGE"
+      podman pull "$IMAGE"
+    else
+      printf 'Image already present: %s\n' "$IMAGE"
+    fi
+
+    printf '\n'
     printf 'Vault root: %s\n' "$ROOT"
     printf 'Image:      %s\n' "$IMAGE"
     printf 'Session:    %s\n' "$SESSION"
+    printf '\n'
+    printf 'Next step:\n'
+    printf '  vault init <host-label>\n'
     ;;
 
   init)
@@ -148,8 +178,22 @@ case "$cmd" in
     read -rp 'Continue? [y/N] ' ans
     [[ "$ans" =~ ^[Yy]$ ]] || exit 1
 
-    "$0" stop || true
-    podman pull "$IMAGE"
+    if ! "$0" stop; then
+        printf 'Warning: stop returned non-zero; continuing to image check.\n' >&2
+    fi
+
+    case "$IMAGE" in
+        localhost/*)
+            if ! podman image exists "$IMAGE"; then
+                printf 'Error: local image %s not found. Build it first.\n' "$IMAGE" >&2
+                exit 1
+            fi
+            printf 'Using local image %s (skipping registry pull).\n' "$IMAGE"
+            ;;
+        *)
+            podman pull "$IMAGE"
+            ;;
+    esac
     ;;
 
   help|*)
