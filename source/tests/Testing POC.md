@@ -13,8 +13,8 @@ All three suites pass. Next I'll package the tests as downloadable files and get
 | # | Step | Needs | Calls | Handover §6 |
 |---|---|---|---|---|
 | 0 | Safe name from the command line | the `safe` rule | `check_name` | 1 Initiate |
-| 1 | Settings | `vault/meta-data/unlock.conf` with `NTFY`, `TOPIC`, `HOST_LABEL`, `IDLE` | `load_conf(SERVER_CONF_FIELDS)` | |
-| 2 | The safe exists and can be opened | `vault/safes/<safe>/gocryptfs.conf`, at least one `slots/<safe>/slot-*.age`, `mnt/<safe>/` empty and not mounted | `check_safe`, `check_mount_point` | |
+| 1 | Settings | `vault-data/meta-data/unlock.conf` with `NTFY`, `TOPIC`, `HOST_LABEL`, `IDLE` | `load_conf(SERVER_CONF_FIELDS)` | |
+| 2 | The safe exists and can be opened | `vault-data/safes/<safe>/gocryptfs.conf`, at least one `slots/<safe>/slot-*.age`, `mnt/<safe>/` empty and not mounted | `check_safe`, `check_mount_point` | |
 | 3 | Collect the slots | the slot files; the device name comes from each file name | `load_slots` | |
 | 4 | One-time lockbox | `age-keygen` | `crypto.Lockbox` | |
 | 5 | Build the request | `PROTOCOL_VERSION`, `TTL`, `MAX_MESSAGE` | `build_request`, `check_request`, `check_size` | |
@@ -111,8 +111,8 @@ from protocol import (CONFIRM_WAIT, POLL_INTERVAL, PROTOCOL_VERSION, SERVER_CONF
                       load_conf, show_fingerprint)
 from transport import Ntfy, TransportError  # noqa: E402
 
-META = ROOT / "vault" / "meta-data"
-SAFES, SLOTS, MNT = ROOT / "vault" / "safes", META / "slots", ROOT / "mnt"
+META = ROOT / "vault-data" / "meta-data"
+SAFES, SLOTS, MNT = ROOT / "vault-data" / "safes", META / "slots", ROOT / "mnt"
 RED, OFF = ("\033[1;31m", "\033[0m") if sys.stderr.isatty() else ("", "")
 
 
@@ -331,7 +331,7 @@ My sandbox has no FUSE or real ntfy, so these are not covered:
 1. **The exit code for a wrong password.** I believe `gocryptfs` returns 12, but check it:
 
    ```bash
-   echo wrong | gocryptfs -passfile /dev/stdin vault/safes/test-safe1 mnt/test-safe1; echo "exit: $?"
+   echo wrong | gocryptfs -passfile /dev/stdin vault-data/safes/test-safe1 mnt/test-safe1; echo "exit: $?"
    ```
 
    If it prints something other than 12, change `WRONG_PASSWORD` in `mount.py`. Otherwise a wrong password aborts `unlock` instead of being ignored.

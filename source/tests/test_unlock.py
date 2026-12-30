@@ -15,12 +15,12 @@ mock = MockNtfy()
 pub = make_device(auth, mock.url)
 
 # ---- the server's vault, as vault-init.sh / safe-init would leave it
-meta = srv / "vault" / "meta-data"
+meta = srv / "vault-data" / "meta-data"
 (meta / "slots" / "test-safe1").mkdir(parents=True)
 (meta / "slots" / "test-safe1" / f"slot-{DEVICE}.age").write_bytes(make_slot(pub))
 (meta / "unlock.conf").write_text(f"NTFY={mock.url}\nTOPIC={TOPIC}\nHOST_LABEL={LABEL}\nIDLE=2h\n# junk\n")
-(srv / "vault" / "safes" / "test-safe1").mkdir(parents=True)
-(srv / "vault" / "safes" / "test-safe1" / "gocryptfs.conf").write_text("stub")
+(srv / "vault-data" / "safes" / "test-safe1").mkdir(parents=True)
+(srv / "vault-data" / "safes" / "test-safe1" / "gocryptfs.conf").write_text("stub")
 MNT = srv / "mnt" / "test-safe1"
 MNT.mkdir(parents=True)
 MARK = MNT / ".stub-mounted"
@@ -135,10 +135,10 @@ reset(); t, res = start(); finished(t, res, "conf without IDLE", 1, "required fi
 
 # ---- 5. other gocryptfs failures are loud, and are not mistaken for a wrong password
 os.environ["STUB_EXIT"] = "5"
-refused("gocryptfs failing for another reason", mount.mount, srv / "vault/safes/test-safe1", MNT, b"x", "2h", contains="exit code 5")
+refused("gocryptfs failing for another reason", mount.mount, srv / "vault-data/safes/test-safe1", MNT, b"x", "2h", contains="exit code 5")
 del os.environ["STUB_EXIT"]
-refused("empty password", mount.mount, srv / "vault/safes/test-safe1", MNT, b"", "2h")
-refused("hostile idle value", mount.mount, srv / "vault/safes/test-safe1", MNT, b"x", "2h; rm -rf /")
+refused("empty password", mount.mount, srv / "vault-data/safes/test-safe1", MNT, b"", "2h")
+refused("hostile idle value", mount.mount, srv / "vault-data/safes/test-safe1", MNT, b"x", "2h; rm -rf /")
 
 # ---- 6. lock.py
 run = lambda *a: subprocess.run([sys.executable, str(srv / "bin" / "lock.py"), *a], capture_output=True, text=True)

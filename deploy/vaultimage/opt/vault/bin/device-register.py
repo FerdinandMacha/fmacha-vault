@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "lib"))
 from crypto import encrypt  # noqa: E402
 from protocol import Refused, check_name, device_fingerprint, show_fingerprint  # noqa: E402
 
-DEVICES = ROOT / "vault" / "meta-data" / "devices"
+DEVICES = ROOT / "vault-data" / "meta-data" / "devices"
 RED, OFF = ("\033[1;31m", "\033[0m") if sys.stderr.isatty() else ("", "")
 
 

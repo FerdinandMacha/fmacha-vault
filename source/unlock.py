@@ -20,8 +20,8 @@ from protocol import (CONFIRM_WAIT, POLL_INTERVAL, PROTOCOL_VERSION, SERVER_CONF
                       load_conf, show_fingerprint)
 from transport import Ntfy, TransportError  # noqa: E402
 
-META = ROOT / "vault" / "meta-data"
-SAFES, SLOTS, MNT = ROOT / "vault" / "safes", META / "slots", ROOT / "mnt"
+META = ROOT / "vault-data" / "meta-data"
+SAFES, SLOTS, MNT = ROOT / "vault-data" / "safes", META / "slots", ROOT / "mnt"
 RED, OFF = ("\033[1;31m", "\033[0m") if sys.stderr.isatty() else ("", "")
 
 

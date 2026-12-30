@@ -24,7 +24,7 @@ from protocol import (MAX_MESSAGE, PROTOCOL_VERSION, SERVER_CONF_FIELDS, TTL, Re
                       check_name, check_request, check_size, device_fingerprint, load_conf,
                       show_fingerprint)
 
-VAULT = ROOT / "vault"
+VAULT = ROOT / "vault-data"
 META = VAULT / "meta-data"
 DEVICES, SLOTS, SAFES, MNT = META / "devices", META / "slots", VAULT / "safes", ROOT / "mnt"
 RED, OFF = ("\033[1;31m", "\033[0m") if sys.stderr.isatty() else ("", "")

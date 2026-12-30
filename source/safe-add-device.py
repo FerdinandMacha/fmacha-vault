@@ -96,7 +96,7 @@ def main(argv):
 
         print(f"\nCreated {output}\n"
               f"Next: copy it to the safe's slot directory on the server\n"
-              f"      <server root>/vault/meta-data/slots/<safe>/\n"
+              f"      <server root>/vault-data/meta-data/slots/<safe>/\n"
               f"and update the backup.")
     except (Refused, DecryptError, OSError) as error:
         if temporary is not None:

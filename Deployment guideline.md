@@ -57,8 +57,8 @@ For a normal user,︅ use meaningful directories:
 
 ```text
 $HOME/vault/
-  vault/                 encrypted vault: metadata, safes, slots
-  mnt/                   temporary plaintext mountpoints
+  vault-data/             encrypted vault: metadata, safes, slots
+  mnt/                    temporary plaintext mountpoints
   host/                  optional non-secret deployment metadata
 
 $HOME/.config/vault/
@@ -71,7 +71,7 @@ $HOME/.local/bin/
 The important live data is:
 
 ```text
-$HOME/vault/vault/
+$HOME/vault/vault-data/
 ```
 
 The transient plaintext area is:
@@ -83,7 +83,7 @@ $HOME/vault/mnt/
 Backup should cover:
 
 ```text
-$HOME/vault/vault/
+$HOME/vault/vault-data/
 ```
 
 Do not back up:
@@ -476,7 +476,7 @@ vault init myserver
 This creates the server-side vault structure under:
 
 ```text
-~/vault/vault/
+$HOME/vault/vault-data/
 ```
 
 ---
@@ -745,13 +745,14 @@ For user `fero`, the deployment looks like this:
 /home/fero/.config/vault/vault.env
 
 /home/fero/vault/
-  vault/
+  vault-data/
     meta-data/
       unlock.conf
       devices/
       slots/
     safes/
   mnt/
+```
 ```
 
 Container contract:
@@ -782,7 +783,7 @@ vault auto-update
 Backup:
 
 ```text
-/home/fero/vault/vault/
+/home/fero/vault/vault-data/
 ```
 
 Do not back up:

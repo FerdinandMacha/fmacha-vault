@@ -3,7 +3,7 @@
 # POSIX sh: runs in the Alpine container image (busybox ash), no bash.
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-V="$ROOT/vault"
+V="$ROOT/vault-data"
 LABEL="${1:?usage: vault-init <host-label>}"
 
 # Validate label: 1-24 chars, [A-Za-z0-9-] only (POSIX sh, no bash [[ =~ ]])

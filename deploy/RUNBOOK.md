@@ -126,10 +126,10 @@ vault setup
 vault init myserver
 ```
 
-This creates the server-side vault structure under `$HOME/vault/vault/`:
+This creates the server-side vault structure under `$HOME/vault/vault-data/`:
 
 ```
-$HOME/vault/vault/
+$HOME/vault/vault-data/
   meta-data/
     unlock.conf
     devices/
@@ -174,9 +174,9 @@ This:
 
 - Lists registered devices and asks for `yes` confirmation
 - Generates a random safe password (never shown or stored)
-- Creates a gocryptfs-encrypted directory under `$HOME/vault/vault/safes/sample/`
+- Creates a gocryptfs-encrypted directory under `$HOME/vault/vault-data/safes/sample/`
 - Writes one encrypted slot per device under
-  `$HOME/vault/vault/meta-data/slots/sample/`
+  `$HOME/vault/vault-data/meta-data/slots/sample/`
 - Creates the mount point `$HOME/vault/mnt/sample/`
 
 Output includes the request size and how many more devices could be added
@@ -264,7 +264,7 @@ Back up only the encrypted vault data:
 
 ```bash
 # what to back up
-$HOME/vault/vault/          # meta-data (unlock.conf, devices, slots) + safes/
+$HOME/vault/vault-data/          # meta-data (unlock.conf, devices, slots) + safes/
 
 # do NOT back up
 $HOME/vault/mnt/            # transient plaintext mountpoints
@@ -292,7 +292,7 @@ wrapped to that key.
 | `vaultimage/opt/vault/lib/crypto.py` | age/age-keygen wrappers |
 | `vaultimage/opt/vault/lib/mount.py` | gocryptfs / fusermount3 mount/unmount |
 | `vaultimage/opt/vault/lib/transport.py` | ntfy HTTP transport |
-| `vaultimage/opt/vault/vault` → `/vault` | Symlink so scripts reach host-mounted data |
+| `vaultimage/opt/vault/vault-data` → `/vault` | Symlink so scripts reach host-mounted data |
 | `vaultimage/opt/vault/mnt` → `/vault/mnt` | Symlink for mount points |
 | `vaultimage/usr/local/bin/vault-server.sh` | Stable dispatch entry point |
 | `vaultimage/usr/local/share/vault/cli/vault` | Host CLI (shipped inside image) |
