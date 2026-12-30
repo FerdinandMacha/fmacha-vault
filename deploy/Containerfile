@@ -30,8 +30,8 @@ RUN ln -sf /vault /opt/vault/vault \
  && ln -sf /vault/mnt /opt/vault/mnt
 
 # Stable internal entry point.
-COPY vaultimage/usr/local/bin/vault-server /usr/local/bin/vault-server
-RUN chmod +x /usr/local/bin/vault-server
+COPY vaultimage/usr/local/bin/vault-server.sh /usr/local/bin/vault-server.sh
+RUN chmod +x /usr/local/bin/vault-server.sh
 
 # Optional host CLI shipped inside the image (for one-time bootstrapping).
 # Extracted to ~/.local/bin/vault on the host during `vault setup`.
@@ -44,11 +44,11 @@ RUN mkdir -p /vault
 WORKDIR /vault
 
 # The internal command used by the wrapper:
-#   vault-server init <host-label>
-#   vault-server device-register <device> <age-public-key>
-#   vault-server safe-init <safe>
-#   vault-server unlock <safe>
-#   vault-server lock <safe>
-#   vault-server doctor
-ENTRYPOINT ["vault-server"]
+#   vault-server.sh init <host-label>
+#   vault-server.sh device-register <device> <age-public-key>
+#   vault-server.sh safe-init <safe>
+#   vault-server.sh unlock <safe>
+#   vault-server.sh lock <safe>
+#   vault-server.sh doctor
+ENTRYPOINT ["vault-server.sh"]
 CMD ["help"]

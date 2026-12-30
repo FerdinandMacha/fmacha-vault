@@ -71,10 +71,10 @@ This uses `deploy/Containerfile`, which:
 - Starts from `alpine:3.21` (small base image)
 - Installs `age`, `gocryptfs`, `fuse3`, `qrencode`, `python3`
 - Copies the tooling into `/opt/vault/bin/` and `/opt/vault/lib/`
-- Installs `vault-server` at `/usr/local/bin/vault-server`
+- Installs `vault-server.sh` at `/usr/local/bin/vault-server.sh`
 - Installs the host CLI at `/usr/local/share/vault/cli/vault`
 - Creates the empty mount point `/vault`
-- Sets `WORKDIR /vault` and `ENTRYPOINT ["vault-server"]`
+- Sets `WORKDIR /vault` and `ENTRYPOINT ["vault-server.sh"]`
 
 Verify the image:
 
@@ -294,7 +294,7 @@ wrapped to that key.
 | `vaultimage/opt/vault/lib/transport.py` | ntfy HTTP transport |
 | `vaultimage/opt/vault/vault` → `/vault` | Symlink so scripts reach host-mounted data |
 | `vaultimage/opt/vault/mnt` → `/vault/mnt` | Symlink for mount points |
-| `vaultimage/usr/local/bin/vault-server` | Stable dispatch entry point |
+| `vaultimage/usr/local/bin/vault-server.sh` | Stable dispatch entry point |
 | `vaultimage/usr/local/share/vault/cli/vault` | Host CLI (shipped inside image) |
 | `vaultimage/vault/` | Empty mount point placeholder |
 

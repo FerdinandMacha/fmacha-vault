@@ -10,7 +10,7 @@
 #   ./deploy/sync-vault-image.sh --apply   # copy source -> deploy and chmod +x bin scripts
 #
 # Only the files listed in the manifest are synced. Deploy-only files
-# (vault-server, vault-doctor) and source-only files (auth-init, pair, tests, ...)
+# (vault-server.sh, vault-doctor) and source-only files (auth-init, pair, tests, ...)
 # are intentionally left untouched.
 set -euo pipefail
 
@@ -23,6 +23,7 @@ MODE="${1:---check}"
 MANIFEST=(
   "source/vault-init.sh                 deploy/vaultimage/opt/vault/bin/vault-init.sh"
   "source/vault-doctor.sh               deploy/vaultimage/opt/vault/bin/vault-doctor.sh"
+  "source/vault-server.sh               deploy/vaultimage/usr/local/bin/vault-server.sh"
   "source/device-register.py            deploy/vaultimage/opt/vault/bin/device-register.py"
   "source/lock.py                       deploy/vaultimage/opt/vault/bin/lock.py"
   "source/safe-init.py                  deploy/vaultimage/opt/vault/bin/safe-init.py"
@@ -37,6 +38,7 @@ MANIFEST=(
 EXECUTABLE=(
   "deploy/vaultimage/opt/vault/bin/vault-init.sh"
   "deploy/vaultimage/opt/vault/bin/vault-doctor.sh"
+  "deploy/vaultimage/usr/local/bin/vault-server.sh"
   "deploy/vaultimage/opt/vault/bin/device-register.py"
   "deploy/vaultimage/opt/vault/bin/lock.py"
   "deploy/vaultimage/opt/vault/bin/safe-init.py"

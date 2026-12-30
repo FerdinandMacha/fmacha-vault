@@ -1,5 +1,5 @@
 #!/bin/sh
-# vault-server: stable internal entry point for the vault container.
+# vault-server.sh: stable internal entry point for the vault container.
 # Routes the subcommand to the implementation under /opt/vault/bin.
 set -eu
 
@@ -28,7 +28,7 @@ case "$cmd" in
     ;;
   *)
     cat <<EOF
-Usage: vault-server <command> [args]
+Usage: vault-server.sh <command> [args]
 
 Commands:
   init <host-label>                  Create a new vault root

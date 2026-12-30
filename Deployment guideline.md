@@ -44,7 +44,7 @@ The tooling inside the container lives in generic paths such as:
 ```text
 /opt/vault/bin/
 /opt/vault/lib/
-/usr/local/bin/vault-server
+/usr/local/bin/vault-server.sh
 ```
 
 No `/home/fero`, no `/home/alice`, no user-specific paths inside the image.
@@ -116,7 +116,7 @@ A suitable image layout is:
     mount.py
 
 /usr/local/bin/
-  vault-server
+  vault-server.sh
 
 /usr/local/share/vault/cli/
   vault                  optional host CLI shipped inside the image
@@ -135,12 +135,12 @@ so all server commands run against the mounted host directory.⁣
 The internal command should be stable:
 
 ```bash
-vault-server init <host-label>
-vault-server device-register <device> <age-public-key>
-vault-server safe-init <safe>
-vault-server unlock <safe>
-vault-server lock <safe>
-vault-server doctor
+vault-server.sh init <host-label>
+vault-server.sh device-register <device> <age-public-key>
+vault-server.sh safe-init <safe>
+vault-server.sh unlock <safe>
+vault-server.sh lock <safe>
+vault-server.sh doctor
 ```
 
 The host CLI can then stay stable even if the internal script layout changes.︂
@@ -282,7 +282,7 @@ run_once() {
   exec podman run --rm -it \
     "${base_opts[@]}" \
     "$IMAGE" \
-    vault-server "$@"
+    vault-server.sh "$@"
 }
 
 ensure_session() {
@@ -322,7 +322,7 @@ run_session() {
   need_tty
   ensure_session
 
-  exec podman exec -it "$SESSION" vault-server "$@"
+  exec podman exec -it "$SESSION" vault-server.sh "$@"
 }
 
 cmd="${1:-help}"
@@ -759,7 +759,7 @@ Container contract:
 ```text
 /vault                  mounted from /home/fero/vault
 /opt/vault/             image tooling
-/usr/local/bin/vault-server
+/usr/local/bin/vault-server.sh
 ```
 
 Daily commands:

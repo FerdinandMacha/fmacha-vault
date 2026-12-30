@@ -23,7 +23,7 @@ ok "vault root at $ROOT"
 
 # 2. vault data directory
 if [ ! -d "$VAULT" ]; then
-  warn "vault data not initialized at $VAULT (run: vault-server init <label>)"
+  warn "vault data not initialized at $VAULT (run: vault-server.sh init <label>)"
 else
   ok "vault data at $VAULT"
 fi
@@ -32,7 +32,7 @@ fi
 if [ -f "$META/unlock.conf" ]; then
   ok "unlock.conf present"
 else
-  warn "unlock.conf missing (run: vault-server init <label>)"
+  warn "unlock.conf missing (run: vault-server.sh init <label>)"
 fi
 
 # 4. devices
@@ -40,7 +40,7 @@ if [ -d "$DEVICES" ]; then
   n=$(find "$DEVICES" -maxdepth 1 -name '*.pub' | wc -l)
   ok "$n device(s) registered in $DEVICES"
 else
-  warn "no devices directory (run: vault-server device-register ...)"
+  warn "no devices directory (run: vault-server.sh device-register ...)"
 fi
 
 # 5. safes and slots
